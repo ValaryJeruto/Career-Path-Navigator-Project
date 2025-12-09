@@ -1,0 +1,11 @@
+:root {
+  --primary: #4a6cf7;
+  --primary-dark: #3451c1;
+  --bg-light: #f7f8fc;
+  --bg-white: #ffffff;
+  --text-dark: #1d1d1d;
+  --text-light: #555;
+  --border: #e3e3e3;
+  --radius: 12px;
+  --shadow: 0 4px 12px rgba(0,0,0,0.06);
+}

@@ -1,20 +1,14 @@
-// src/services/careerService.js
-import axios from "axios";
+import { jac } from "./jacClient";
 
-const API_URL = "http://localhost:8000/career_api"; // 👈 important
-
-export async function runCareerNavigator(data) {
+export async function runCareerApi(payload) {
   try {
-    const response = await axios.post(API_URL, data, {
-      headers: {
-        "Content-Type": "application/json",
-      },
-    });
+    const response = await jac.spawn("careerApi", payload);
+    console.log("Career API response:", response);
 
-    console.log("Career API response:", response.data);
-    return response.data;
-  } catch (error) {
-    console.error("Career Navigator API Error:", error);
-    throw error;
+    // Jac returns structured reports
+    return response?.reports?.[0] || {};
+  } catch (err) {
+    console.error("Career API Error:", err);
+    throw err;
   }
 }

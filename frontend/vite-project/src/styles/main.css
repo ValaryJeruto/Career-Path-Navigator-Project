@@ -1,0 +1,32 @@
+.page {
+  max-width: 800px;
+  margin: auto;
+  padding: 20px;
+}
+
+form .form-group {
+  margin-bottom: 15px;
+}
+
+textarea, input {
+  width: 100%;
+  padding: 8px;
+}
+
+button {
+  padding: 12px;
+  background: #0d6efd;
+  color: white;
+  border: none;
+  cursor: pointer;
+}
+
+.section {
+  margin-top: 30px;
+}
+
+.card {
+  border: 1px solid #ccc;
+  padding: 10px;
+  margin: 6px 0;
+}

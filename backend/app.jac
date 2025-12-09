@@ -1,308 +1,270 @@
-import datetime;
+"""Career Path Navigator – Backend (JacLang)"""
 
-# ============================
-# Data Models (Nodes)
-# ============================
+# -------------------------------
+# Imports
+# -------------------------------
+import from byllm.llm { Model }
+import from std.json { json }
+
+# -------------------------------
+# Global Gemini Model
+# -------------------------------
+glob llm = Model(
+    model_name="gemini/gemini-2.0-flash",
+    verbose=False
+)
+
+# ============================================================
+#                    NODE MODELS
+# ============================================================
 
 node User {
-    has name: str = "";
-    has email: str = "";
-    has skills: list[str] = [];
-    has interests: list[str] = [];
-    has target_role: str = "";
-    has experience_years: int = 0;
-
-    can update with update_profile entry {
-        self.name = visitor.name;
-        self.email = visitor.email;
-        self.skills = visitor.skills;
-        self.interests = visitor.interests;
-        self.target_role = visitor.target_role;
-        self.experience_years = visitor.experience_years;
-        report self;
-    }
-
-    can get with get_profile entry {
-        report {
-            "jid": jid(self),
-            "name": self.name,
-            "email": self.email,
-            "skills": self.skills,
-            "interests": self.interests,
-            "target_role": self.target_role,
-            "experience_years": self.experience_years
-        };
-    }
+    has name: str;
+    has email: str;
+    has headline: str = "";
 }
-
 
 node Skill {
     has name: str;
-    has level: int = 1;
+    has level: str = "beginner";
 }
-
 
 node Role {
     has title: str;
-    has description: str;
-    has required_skills: list[str];
+    has description: str = "";
 }
-
 
 node Course {
     has title: str;
-    has provider: str;
-    has level: str;
-    has skills_covered: list[str];
-    has url: str;
+    has provider: str = "";
+    has url: str = "";
 }
 
-
-node MarketSignal {
-    has skill: str;
-    has demand_score: int;
-    has region: str;
+node JobPosting {
+    has title: str;
+    has company: str = "";
+    has location: str = "";
+    has url: str = "";
 }
 
-
-# ============================
-# Graph Connections (Edges)
-# ============================
-
-edge HasSkill {}
-edge InterestedIn {}
-edge RoleRequires {}
-edge CourseTeaches {}
-edge RelatedMarketSignal {}
-
+node Certification {
+    has title: str;
+    has provider: str = "";
+    has url: str = "";
+}
 
 # ============================================================
-# WALKERS — backend logic
+#                    EDGE MODELS
 # ============================================================
 
-walker init_user {
-    has name: str;
-    has email: str;
+edge HasSkill { has weight: int = 1; }
+edge InterestedIn { }
+edge RecommendedCourse { }
+edge RecommendedCertification { }
+edge MatchedJob { has score: int = 0; }
 
-    can init with root entry {
-        user = root ++> User(
-            name=self.name,
-            email=self.email,
-            skills=[],
-            interests=[],
-            target_role="",
-            experience_years=0
-        );
-        grant(user[0], level=ConnectPerm);
-        report user[0];
-    }
+# ============================================================
+#              LLM AGENT FUNCTIONS (byLLM)
+# ============================================================
+
+"""Extract skills from free-form resume text."""
+def extract_skills(resume_text: str) -> dict by llm() {
+    return {
+        "skills": ["Python", "Analysis", "Communication"]
+    };
 }
 
-
-walker create_or_update_profile {
-    has name: str;
-    has email: str;
-    has skills: list[str];
-    has interests: list[str];
-    has target_role: str;
-    has experience_years: int;
-
-    can exec with root entry {
-        user = [root-->(` ? User)][0] if [root-->(` ? User)] else None;
-
-        if user == None {
-            new_user = root ++> User(
-                name=self.name,
-                email=self.email,
-                skills=self.skills,
-                interests=self.interests,
-                target_role=self.target_role,
-                experience_years=self.experience_years
-            );
-            grant(new_user[0], level=ConnectPerm);
-            report new_user[0];
-        }
-
-        # Update existing user
-        user.name = self.name;
-        user.email = self.email;
-        user.skills = self.skills;
-        user.interests = self.interests;
-        user.target_role = self.target_role;
-        user.experience_years = self.experience_years;
-
-        report user;
-    }
+"""Given skills + goal role → compute missing skills + roadmap."""
+def learning_agent(skills: list[str], goal: str) -> dict by llm() {
+    return {
+        "missing_skills": ["React", "Docker"],
+        "milestones": [
+            "Learn React basics",
+            "Build 3 sample projects",
+            "Learn Docker deployment"
+        ]
+    };
 }
 
-
-walker seed_data {
-    can seed with root entry {
-
-        # -------- Seed Static Skills --------
-        s1 = root ++> Skill(name="Python", level=1);
-        s2 = root ++> Skill(name="SQL", level=1);
-        s3 = root ++> Skill(name="Excel", level=1);
-        s4 = root ++> Skill(name="Machine Learning", level=1);
-        s5 = root ++> Skill(name="Data Visualization", level=1);
-
-        # -------- Seed Roles --------
-        r1 = root ++> Role(
-            title="Data Analyst",
-            description="Analyze data and produce insights.",
-            required_skills=["Excel","SQL","Python","Data Visualization"]
-        );
-        r2 = root ++> Role(
-            title="Data Scientist",
-            description="Advanced modeling and machine learning.",
-            required_skills=["Python","Machine Learning","Data Visualization"]
-        );
-        grant(r1[0], level=ConnectPerm);
-        grant(r2[0], level=ConnectPerm);
-
-        # -------- Seed Courses --------
-        c1 = root ++> Course(
-            title="Data Analysis with Python",
-            provider="Coursera",
-            level="Beginner",
-            skills_covered=["Python","Data Visualization"],
-            url="https://coursera.org/data"
-        );
-
-        c2 = root ++> Course(
-            title="SQL Essentials",
-            provider="Udemy",
-            level="Beginner",
-            skills_covered=["SQL"],
-            url="https://udemy.com/sql"
-        );
-
-        grant(c1[0], level=ConnectPerm);
-        grant(c2[0], level=ConnectPerm);
-
-        # -------- Seed Market Signals --------
-        m1 = root ++> MarketSignal(skill="Python", demand_score=95, region="Global");
-        m2 = root ++> MarketSignal(skill="SQL", demand_score=87, region="Global");
-
-        report "SEEDING COMPLETED";
-    }
+"""Market info summarizer."""
+def market_agent(role: str) -> dict by llm() {
+    return {
+        "summary": f"Strong demand for {role} roles globally.",
+        "top_skills": ["APIs", "Cloud", "Microservices"],
+        "hiring_trends": "Hiring is increasing in 2025"
+    };
 }
 
-
-walker get_role_matches {
-    has skills: list[str];
-
-    can search with root entry {
-        self.matches: list = [];
-
-        for role in [root-->(` ? Role)] {
-            req = role.required_skills;
-
-            score = 0;
-            for rs in req {
-                if rs in self.skills {
-                    score += 1;
-                }
-            }
-
-            self.matches.append({
-                "role": role.title,
-                "description": role.description,
-                "match_score": score,
-                "required_skills_count": req.length
-            });
-        }
-    }
-
-    can report_results with exit {
-        report self.matches;
-    }
+"""Recommend courses, certifications, and relevant jobs."""
+def course_agent(missing: list[str], role: str) -> dict by llm() {
+    return {
+        "courses": [
+            {"title": "React for Beginners", "provider": "Udemy", "url": "https://udemy.com/react"},
+            {"title": "Docker Essentials", "provider": "Coursera", "url": "https://coursera.org/docker"}
+        ],
+        "certifications": [
+            {"title": "AWS Cloud Practitioner", "provider": "AWS", "url": "https://aws.amazon.com"}
+        ],
+        "jobs": [
+            {"title": "Junior Software Engineer", "company": "TechCorp", "location": "Remote", "url": "#"}
+        ]
+    };
 }
 
+# ============================================================
+#           HELPER FUNCTIONS FOR NODE CREATION
+# ============================================================
 
-walker compute_skill_gap {
-    has role_name: str;
-    has skills: list[str];
+def create_user(name: str, email: str, headline: str) -> User {
+    return here ++> User(name=name, email=email, headline=headline);
+}
 
-    can check with root entry {
-        role = None;
+def attach_skills(user: User, skills: list[str]) -> list[Skill] {
+    let out: list[Skill] = [];
+    for s in skills {
+        if not s { continue; }
+        sk = here ++> Skill(name=s);
+        user ++> HasSkill(weight=1) ++> sk;
+        out.append(sk);
+    }
+    return out;
+}
 
-        for r in [root-->(` ? Role)] {
-            if r.title == self.role_name {
-                role = r;
-            }
-        }
+def attach_interest_role(user: User, role: str) -> Role {
+    r = here ++> Role(title=role);
+    user ++> InterestedIn() ++> r;
+    return r;
+}
 
-        if role == None {
-            report {"error": "Role not found"};
-        }
+def attach_courses(user: User, items: list[dict]) -> list[Course] {
+    let out: list[Course] = [];
+    for c in items {
+        if not c.get("title") { continue; }
+        cc = here ++> Course(
+            title=c.get("title"),
+            provider=c.get("provider", ""),
+            url=c.get("url", "")
+        );
+        user ++> RecommendedCourse() ++> cc;
+        out.append(cc);
+    }
+    return out;
+}
 
-        missing: list[str] = [];
-        for req in role.required_skills {
-            if req not in self.skills {
-                missing.append(req);
-            }
-        }
+def attach_certifications(user: User, items: list[dict]) -> list[Certification] {
+    let out: list[Certification] = [];
+    for c in items {
+        if not c.get("title") { continue; }
+        cert = here ++> Certification(
+            title=c.get("title"),
+            provider=c.get("provider", ""),
+            url=c.get("url", "")
+        );
+        user ++> RecommendedCertification() ++> cert;
+        out.append(cert);
+    }
+    return out;
+}
 
+def attach_jobs(user: User, items: list[dict]) -> list[JobPosting] {
+    let out: list[JobPosting] = [];
+    for j in items {
+        if not j.get("title") { continue; }
+        job = here ++> JobPosting(
+            title=j.get("title"),
+            company=j.get("company", ""),
+            location=j.get("location", ""),
+            url=j.get("url", "")
+        );
+        user ++> MatchedJob(score=80) ++> job;
+        out.append(job);
+    }
+    return out;
+}
+
+# ============================================================
+#                 MAIN API WALKER
+# ============================================================
+
+walker careerApi {
+    has name: str = "";
+    has email: str = "";
+    has headline: str = "";
+    has resume_text: str = "";
+    has skills_text: str = "";
+    has interests_text: str = "";
+    has goal_role: str = "";
+
+    obj __specs__ {
+        static has methods: list = ["post"];
+        static has auth: bool = False;
+    }
+
+    can start with `root entry {
+        print("careerApi: Request received.");
+
+        manual_skills = [s.strip() for s in self.skills_text.split(",") if s.strip()];
+
+        # 1. Create user
+        user = create_user(self.name, self.email, self.headline);
+
+        # 2. Extract skills
+        skill_result = extract_skills(self.resume_text);
+        resume_skills = skill_result.get("skills") if skill_result else [];
+        all_skills = manual_skills + resume_skills;
+
+        skill_nodes = attach_skills(user, all_skills);
+
+        # 3. Role interest
+        role_node = None;
+        if self.goal_role:
+            role_node = attach_interest_role(user, self.goal_role);
+
+        # 4. Missing skills → roadmap
+        roadmap = learning_agent(all_skills, self.goal_role);
+        missing = roadmap.get("missing_skills") if roadmap else [];
+
+        # 5. Courses / certs / jobs
+        course_results = course_agent(missing, self.goal_role);
+        courses = attach_courses(user, course_results.get("courses", []));
+        certs = attach_certifications(user, course_results.get("certifications", []));
+        jobs = attach_jobs(user, course_results.get("jobs", []));
+
+        # 6. Market summary
+        market = market_agent(self.goal_role);
+
+        # 7. Send JSON back to frontend
         report {
-            "role": role.title,
-            "missing_skills": missing
+            "user": {
+                "name": user.name,
+                "email": user.email,
+                "headline": user.headline
+            },
+            "skills": all_skills,
+            "missing_skills": missing,
+            "milestones": roadmap.get("milestones", []),
+            "recommended_courses": [
+                {"title": c.title, "provider": c.provider, "url": c.url}
+                for c in courses
+            ],
+            "certifications": [
+                {"title": c.title, "provider": c.provider, "url": c.url}
+                for c in certs
+            ],
+            "jobs": [
+                {"title": j.title, "company": j.company, "location": j.location, "url": j.url}
+                for j in jobs
+            ],
+            "job_market_summary": market
         };
     }
 }
 
+# ============================================================
+#                  LOCAL TESTING
+# ============================================================
 
-walker recommend_courses {
-    has missing_skills: list[str];
-
-    can match with root entry {
-        self.results: list = [];
-
-        for course in [root-->(` ? Course)] {
-            overlap = [];
-
-            for s in course.skills_covered {
-                if s in self.missing_skills {
-                    overlap.append(s);
-                }
-            }
-
-            if overlap.length > 0 {
-                self.results.append({
-                    "title": course.title,
-                    "provider": course.provider,
-                    "level": course.level,
-                    "skills_covered": overlap,
-                    "url": course.url
-                });
-            }
-        }
-    }
-
-    can report_results with exit {
-        report self.results;
-    }
-}
-
-
-walker analyze_market_trends {
-    has region: str = "Global";
-
-    can analyze with root entry {
-        self.signals: list = [];
-
-        for ms in [root-->(` ? MarketSignal)] {
-            if ms.region == self.region {
-                self.signals.append({
-                    "skill": ms.skill,
-                    "demand_score": ms.demand_score,
-                    "region": ms.region
-                });
-            }
-        }
-    }
-
-    can finish with exit {
-        report self.signals;
-    }
+with entry:__main__ {
+    print("Career Path Navigator backend loaded.");
+    print("Run server with: jac serve app.jac --port 8000");
 }
