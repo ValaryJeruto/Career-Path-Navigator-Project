@@ -1,0 +1,1803 @@
+[1mdiff --git a/app.cl.jac b/app.cl.jac[m
+[1mdeleted file mode 100644[m
+[1mindex b122f36d..00000000[m
+[1m--- a/app.cl.jac[m
+[1m+++ /dev/null[m
+[36m@@ -1,210 +0,0 @@[m
+[31m-####################################[m
+[31m-# FRONTEND IMPORTS (Todo-style)[m
+[31m-####################################[m
+[31m-cl import from react {[m
+[31m-    useState,[m
+[31m-    useEffect[m
+[31m-}[m
+[31m-[m
+[31m-cl import from "@jac-client/utils" {[m
+[31m-    Router,[m
+[31m-    Routes,[m
+[31m-    Route,[m
+[31m-    Navigate[m
+[31m-}[m
+[31m-[m
+[31m-####################################[m
+[31m-# BACKEND GRAPH MODELS[m
+[31m-####################################[m
+[31m-[m
+[31m-node UserProfile {[m
+[31m-    has email: str;[m
+[31m-    has skills: list[str] = [];[m
+[31m-}[m
+[31m-[m
+[31m-node Role {[m
+[31m-    has title: str;[m
+[31m-}[m
+[31m-[m
+[31m-node Skill {[m
+[31m-    has name: str;[m
+[31m-}[m
+[31m-[m
+[31m-edge RequiresSkill {[m
+[31m-    has level: str = "basic";[m
+[31m-}[m
+[31m-[m
+[31m-####################################[m
+[31m-# SEED DATA (CORRECT with entry)[m
+[31m-####################################[m
+[31m-with entry {[m
+[31m-    data_analyst = root ++> Role([m
+[31m-        title="Data Analyst"[m
+[31m-    );[m
+[31m-[m
+[31m-    data_analyst +>:RequiresSkill([m
+[31m-        level="intermediate"[m
+[31m-    ):+> Skill(name="Python");[m
+[31m-[m
+[31m-    data_analyst +>:RequiresSkill([m
+[31m-        level="intermediate"[m
+[31m-    ):+> Skill(name="SQL");[m
+[31m-[m
+[31m-    data_analyst +>:RequiresSkill([m
+[31m-        level="basic"[m
+[31m-    ):+> Skill(name="Statistics");[m
+[31m-}[m
+[31m-[m
+[31m-####################################[m
+[31m-# WALKERS (BACKEND LOGIC)[m
+[31m-####################################[m
+[31m-[m
+[31m-walker create_user {[m
+[31m-    has email: str;[m
+[31m-[m
+[31m-    can create with `root entry {[m
+[31m-        existing = [-->(`?UserProfile)](?email == self.email);[m
+[31m-        if not existing {[m
+[31m-            user = UserProfile(email=self.email);[m
+[31m-            here ++> user;[m
+[31m-            report user;[m
+[31m-        }[m
+[31m-    }[m
+[31m-}[m
+[31m-[m
+[31m-walker add_user_skill {[m
+[31m-    has email: str;[m
+[31m-    has skill: str;[m
+[31m-[m
+[31m-    can add with `root entry {[m
+[31m-        user = [-->(`?UserProfile)](?email == self.email);[m
+[31m-        if user {[m
+[31m-            user[0].skills.append(self.skill);[m
+[31m-            report user[0];[m
+[31m-        }[m
+[31m-    }[m
+[31m-}[m
+[31m-[m
+[31m-walker skill_gap_agent {[m
+[31m-    has email: str;[m
+[31m-    has role_title: str;[m
+[31m-[m
+[31m-    can analyze with `root entry {[m
+[31m-        user = [-->(`?UserProfile)](?email == self.email);[m
+[31m-        role = [-->(`?Role)](?title == self.role_title);[m
+[31m-[m
+[31m-        owned = [];[m
+[31m-        if user {[m
+[31m-            owned = user[0].skills;[m
+[31m-        }[m
+[31m-[m
+[31m-        required = [role[0] <-[RequiresSkill]- Skill];[m
+[31m-        missing = [];[m
+[31m-[m
+[31m-        for s in required {[m
+[31m-            if s.name not in owned {[m
+[31m-                missing.append(s.name);[m
+[31m-            }[m
+[31m-        }[m
+[31m-[m
+[31m-        report missing;[m
+[31m-    }[m
+[31m-}[m
+[31m-[m
+[31m-####################################[m
+[31m-# FRONTEND UI (React-style, Todo pattern)[m
+[31m-####################################[m
+[31m-cl {[m
+[31m-[m
+[31m-    def CareerPage() -> any {[m
+[31m-        [email, setEmail] = useState("");[m
+[31m-        [skill, setSkill] = useState("");[m
+[31m-        [missing, setMissing] = useState([]);[m
+[31m-[m
+[31m-        async def createProfile() -> None {[m
+[31m-            root spawn create_user(email=email);[m
+[31m-        }[m
+[31m-[m
+[31m-        async def addSkill() -> None {[m
+[31m-            if not skill {[m
+[31m-                return;[m
+[31m-            }[m
+[31m-            root spawn add_user_skill([m
+[31m-                email=email,[m
+[31m-                skill=skill[m
+[31m-            );[m
+[31m-            setSkill("");[m
+[31m-        }[m
+[31m-[m
+[31m-        async def checkGap() -> None {[m
+[31m-            result = root spawn skill_gap_agent([m
+[31m-                email=email,[m
+[31m-                role_title="Data Analyst"[m
+[31m-            );[m
+[31m-            if result.reports {[m
+[31m-                setMissing(result.reports[0]);[m
+[31m-            }[m
+[31m-        }[m
+[31m-[m
+[31m-        return <div[m
+[31m-            style={{[m
+[31m-                "maxWidth": "600px",[m
+[31m-                "margin": "40px auto",[m
+[31m-                "fontFamily": "system-ui"[m
+[31m-            }}[m
+[31m-        >[m
+[31m-            <h1>Career Path Navigator</h1>[m
+[31m-[m
+[31m-            <input[m
+[31m-                placeholder="Email"[m
+[31m-                value={email}[m
+[31m-                onChange={lambda e: any -> None { setEmail(e.target.value); }}[m
+[31m-                style={{"width": "100%", "marginBottom": "10px"}}[m
+[31m-            />[m
+[31m-[m
+[31m-            <button onClick={createProfile}>[m
+[31m-                Create Profile[m
+[31m-            </button>[m
+[31m-[m
+[31m-            <hr />[m
+[31m-[m
+[31m-            <input[m
+[31m-                placeholder="Add a skill (e.g. Python)"[m
+[31m-                value={skill}[m
+[31m-                onChange={lambda e: any -> None { setSkill(e.target.value); }}[m
+[31m-                style={{"width": "100%", "marginBottom": "10px"}}[m
+[31m-            />[m
+[31m-[m
+[31m-            <button onClick={addSkill}>[m
+[31m-                Add Skill[m
+[31m-            </button>[m
+[31m-[m
+[31m-            <hr />[m
+[31m-[m
+[31m-            <button onClick={checkGap}>[m
+[31m-                Check Skill Gap (Data Analyst)[m
+[31m-            </button>[m
+[31m-[m
+[31m-            <ul>[m
+[31m-                {missing.map(lambda s: any -> any {[m
+[31m-                    return <li>{s}</li>;[m
+[31m-                })}[m
+[31m-            </ul>[m
+[31m-        </div>;[m
+[31m-    }[m
+[31m-[m
+[31m-    def app() -> any {[m
+[31m-        return <Router>[m
+[31m-            <Routes>[m
+[31m-                <Route[m
+[31m-                    path="/"[m
+[31m-                    element={<CareerPage />}[m
+[31m-                />[m
+[31m-                <Route[m
+[31m-                    path="*"[m
+[31m-                    element={<Navigate to="/" />}[m
+[31m-                />[m
+[31m-            </Routes>[m
+[31m-        </Router>;[m
+[31m-    }[m
+[31m-}[m
+\ No newline at end of file[m
+[1mdiff --git a/app.jac b/app.jac[m
+[1mdeleted file mode 100644[m
+[1mindex 9102aa02..00000000[m
+[1m--- a/app.jac[m
+[1m+++ /dev/null[m
+[36m@@ -1,11 +0,0 @@[m
+[31m-cl import from app.cl { App }[m
+[31m-[m
+[31m-import from models.graph_types {[m
+[31m-    UserProfile,[m
+[31m-    Role,[m
+[31m-    Skill,[m
+[31m-    RequiresSkill[m
+[31m-}[m
+[31m-[m
+[31m-import from agents.skill_gap_agent { skill_gap_agent }[m
+[31m-import from agents.roadmap_agent { generate_learning_plan }[m
+\ No newline at end of file[m
+[1mdiff --git a/index.html b/index.html[m
+[1mdeleted file mode 100644[m
+[1mindex 8714a662..00000000[m
+[1m--- a/index.html[m
+[1m+++ /dev/null[m
+[36m@@ -1,11 +0,0 @@[m
+[31m-<!DOCTYPE html>[m
+[31m-<html lang="en">[m
+[31m-  <head>[m
+[31m-    <meta charset="UTF-8" />[m
+[31m-    <title>Career Path Navigator</title>[m
+[31m-  </head>[m
+[31m-  <body>[m
+[31m-    <div id="root"></div>[m
+[31m-    <script type="module" src="/src/main.jsx"></script>[m
+[31m-  </body>[m
+[31m-</html>[m
+[1mdiff --git a/node_modules/.bin/esbuild b/node_modules/.bin/esbuild[m
+[1mdeleted file mode 120000[m
+[1mindex c83ac070..00000000[m
+[1m--- a/node_modules/.bin/esbuild[m
+[1m+++ /dev/null[m
+[36m@@ -1 +0,0 @@[m
+[31m-../esbuild/bin/esbuild[m
+\ No newline at end of file[m
+[1mdiff --git a/node_modules/.bin/nanoid b/node_modules/.bin/nanoid[m
+[1mdeleted file mode 120000[m
+[1mindex e2be547b..00000000[m
+[1m--- a/node_modules/.bin/nanoid[m
+[1m+++ /dev/null[m
+[36m@@ -1 +0,0 @@[m
+[31m-../nanoid/bin/nanoid.cjs[m
+\ No newline at end of file[m
+[1mdiff --git a/node_modules/.bin/rollup b/node_modules/.bin/rollup[m
+[1mdeleted file mode 120000[m
+[1mindex 5939621c..00000000[m
+[1m--- a/node_modules/.bin/rollup[m
+[1m+++ /dev/null[m
+[36m@@ -1 +0,0 @@[m
+[31m-../rollup/dist/bin/rollup[m
+\ No newline at end of file[m
+[1mdiff --git a/node_modules/.bin/vite b/node_modules/.bin/vite[m
+[1mdeleted file mode 120000[m
+[1mindex 6d1e3bea..00000000[m
+[1m--- a/node_modules/.bin/vite[m
+[1m+++ /dev/null[m
+[36m@@ -1 +0,0 @@[m
+[31m-../vite/bin/vite.js[m
+\ No newline at end of file[m
+[1mdiff --git a/node_modules/.package-lock.json b/node_modules/.package-lock.json[m
+[1mdeleted file mode 100644[m
+[1mindex 896916ff..00000000[m
+[1m--- a/node_modules/.package-lock.json[m
+[1m+++ /dev/null[m
+[36m@@ -1,933 +0,0 @@[m
+[31m-{[m
+[31m-  "name": "career-path-navigator",[m
+[31m-  "lockfileVersion": 3,[m
+[31m-  "requires": true,[m
+[31m-  "packages": {[m
+[31m-    "node_modules/@babel/code-frame": {[m
+[31m-      "version": "7.27.1",[m
+[31m-      "resolved": "https://registry.npmjs.org/@babel/code-frame/-/code-frame-7.27.1.tgz",[m
+[31m-      "integrity": "sha512-cjQ7ZlQ0Mv3b47hABuTevyTuYN4i+loJKGeV9flcCgIK37cCXRh+L1bd3iBHlynerhQ7BhCkn2BPbQUL+rGqFg==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "@babel/helper-validator-identifier": "^7.27.1",[m
+[31m-        "js-tokens": "^4.0.0",[m
+[31m-        "picocolors": "^1.1.1"[m
+[31m-      },[m
+[31m-      "engines": {[m
+[31m-        "node": ">=6.9.0"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/@babel/compat-data": {[m
+[31m-      "version": "7.28.5",[m
+[31m-      "resolved": "https://registry.npmjs.org/@babel/compat-data/-/compat-data-7.28.5.tgz",[m
+[31m-      "integrity": "sha512-6uFXyCayocRbqhZOB+6XcuZbkMNimwfVGFji8CTZnCzOHVGvDqzvitu1re2AU5LROliz7eQPhB8CpAMvnx9EjA==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "engines": {[m
+[31m-        "node": ">=6.9.0"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/@babel/core": {[m
+[31m-      "version": "7.28.5",[m
+[31m-      "resolved": "https://registry.npmjs.org/@babel/core/-/core-7.28.5.tgz",[m
+[31m-      "integrity": "sha512-e7jT4DxYvIDLk1ZHmU/m/mB19rex9sv0c2ftBtjSBv+kVM/902eh0fINUzD7UwLLNR+jU585GxUJ8/EBfAM5fw==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "@babel/code-frame": "^7.27.1",[m
+[31m-        "@babel/generator": "^7.28.5",[m
+[31m-        "@babel/helper-compilation-targets": "^7.27.2",[m
+[31m-        "@babel/helper-module-transforms": "^7.28.3",[m
+[31m-        "@babel/helpers": "^7.28.4",[m
+[31m-        "@babel/parser": "^7.28.5",[m
+[31m-        "@babel/template": "^7.27.2",[m
+[31m-        "@babel/traverse": "^7.28.5",[m
+[31m-        "@babel/types": "^7.28.5",[m
+[31m-        "@jridgewell/remapping": "^2.3.5",[m
+[31m-        "convert-source-map": "^2.0.0",[m
+[31m-        "debug": "^4.1.0",[m
+[31m-        "gensync": "^1.0.0-beta.2",[m
+[31m-        "json5": "^2.2.3",[m
+[31m-        "semver": "^6.3.1"[m
+[31m-      },[m
+[31m-      "engines": {[m
+[31m-        "node": ">=6.9.0"[m
+[31m-      },[m
+[31m-      "funding": {[m
+[31m-        "type": "opencollective",[m
+[31m-        "url": "https://opencollective.com/babel"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/@babel/generator": {[m
+[31m-      "version": "7.28.5",[m
+[31m-      "resolved": "https://registry.npmjs.org/@babel/generator/-/generator-7.28.5.tgz",[m
+[31m-      "integrity": "sha512-3EwLFhZ38J4VyIP6WNtt2kUdW9dokXA9Cr4IVIFHuCpZ3H8/YFOl5JjZHisrn1fATPBmKKqXzDFvh9fUwHz6CQ==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "@babel/parser": "^7.28.5",[m
+[31m-        "@babel/types": "^7.28.5",[m
+[31m-        "@jridgewell/gen-mapping": "^0.3.12",[m
+[31m-        "@jridgewell/trace-mapping": "^0.3.28",[m
+[31m-        "jsesc": "^3.0.2"[m
+[31m-      },[m
+[31m-      "engines": {[m
+[31m-        "node": ">=6.9.0"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/@babel/helper-compilation-targets": {[m
+[31m-      "version": "7.27.2",[m
+[31m-      "resolved": "https://registry.npmjs.org/@babel/helper-compilation-targets/-/helper-compilation-targets-7.27.2.tgz",[m
+[31m-      "integrity": "sha512-2+1thGUUWWjLTYTHZWK1n8Yga0ijBz1XAhUXcKy81rd5g6yh7hGqMp45v7cadSbEHc9G3OTv45SyneRN3ps4DQ==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "@babel/compat-data": "^7.27.2",[m
+[31m-        "@babel/helper-validator-option": "^7.27.1",[m
+[31m-        "browserslist": "^4.24.0",[m
+[31m-        "lru-cache": "^5.1.1",[m
+[31m-        "semver": "^6.3.1"[m
+[31m-      },[m
+[31m-      "engines": {[m
+[31m-        "node": ">=6.9.0"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/@babel/helper-globals": {[m
+[31m-      "version": "7.28.0",[m
+[31m-      "resolved": "https://registry.npmjs.org/@babel/helper-globals/-/helper-globals-7.28.0.tgz",[m
+[31m-      "integrity": "sha512-+W6cISkXFa1jXsDEdYA8HeevQT/FULhxzR99pxphltZcVaugps53THCeiWA8SguxxpSp3gKPiuYfSWopkLQ4hw==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "engines": {[m
+[31m-        "node": ">=6.9.0"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/@babel/helper-module-imports": {[m
+[31m-      "version": "7.27.1",[m
+[31m-      "resolved": "https://registry.npmjs.org/@babel/helper-module-imports/-/helper-module-imports-7.27.1.tgz",[m
+[31m-      "integrity": "sha512-0gSFWUPNXNopqtIPQvlD5WgXYI5GY2kP2cCvoT8kczjbfcfuIljTbcWrulD1CIPIX2gt1wghbDy08yE1p+/r3w==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "@babel/traverse": "^7.27.1",[m
+[31m-        "@babel/types": "^7.27.1"[m
+[31m-      },[m
+[31m-      "engines": {[m
+[31m-        "node": ">=6.9.0"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/@babel/helper-module-transforms": {[m
+[31m-      "version": "7.28.3",[m
+[31m-      "resolved": "https://registry.npmjs.org/@babel/helper-module-transforms/-/helper-module-transforms-7.28.3.tgz",[m
+[31m-      "integrity": "sha512-gytXUbs8k2sXS9PnQptz5o0QnpLL51SwASIORY6XaBKF88nsOT0Zw9szLqlSGQDP/4TljBAD5y98p2U1fqkdsw==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "@babel/helper-module-imports": "^7.27.1",[m
+[31m-        "@babel/helper-validator-identifier": "^7.27.1",[m
+[31m-        "@babel/traverse": "^7.28.3"[m
+[31m-      },[m
+[31m-      "engines": {[m
+[31m-        "node": ">=6.9.0"[m
+[31m-      },[m
+[31m-      "peerDependencies": {[m
+[31m-        "@babel/core": "^7.0.0"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/@babel/helper-plugin-utils": {[m
+[31m-      "version": "7.27.1",[m
+[31m-      "resolved": "https://registry.npmjs.org/@babel/helper-plugin-utils/-/helper-plugin-utils-7.27.1.tgz",[m
+[31m-      "integrity": "sha512-1gn1Up5YXka3YYAHGKpbideQ5Yjf1tDa9qYcgysz+cNCXukyLl6DjPXhD3VRwSb8c0J9tA4b2+rHEZtc6R0tlw==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "engines": {[m
+[31m-        "node": ">=6.9.0"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/@babel/helper-string-parser": {[m
+[31m-      "version": "7.27.1",[m
+[31m-      "resolved": "https://registry.npmjs.org/@babel/helper-string-parser/-/helper-string-parser-7.27.1.tgz",[m
+[31m-      "integrity": "sha512-qMlSxKbpRlAridDExk92nSobyDdpPijUq2DW6oDnUqd0iOGxmQjyqhMIihI9+zv4LPyZdRje2cavWPbCbWm3eA==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "engines": {[m
+[31m-        "node": ">=6.9.0"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/@babel/helper-validator-identifier": {[m
+[31m-      "version": "7.28.5",[m
+[31m-      "resolved": "https://registry.npmjs.org/@babel/helper-validator-identifier/-/helper-validator-identifier-7.28.5.tgz",[m
+[31m-      "integrity": "sha512-qSs4ifwzKJSV39ucNjsvc6WVHs6b7S03sOh2OcHF9UHfVPqWWALUsNUVzhSBiItjRZoLHx7nIarVjqKVusUZ1Q==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "engines": {[m
+[31m-        "node": ">=6.9.0"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/@babel/helper-validator-option": {[m
+[31m-      "version": "7.27.1",[m
+[31m-      "resolved": "https://registry.npmjs.org/@babel/helper-validator-option/-/helper-validator-option-7.27.1.tgz",[m
+[31m-      "integrity": "sha512-YvjJow9FxbhFFKDSuFnVCe2WxXk1zWc22fFePVNEaWJEu8IrZVlda6N0uHwzZrUM1il7NC9Mlp4MaJYbYd9JSg==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "engines": {[m
+[31m-        "node": ">=6.9.0"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/@babel/helpers": {[m
+[31m-      "version": "7.28.4",[m
+[31m-      "resolved": "https://registry.npmjs.org/@babel/helpers/-/helpers-7.28.4.tgz",[m
+[31m-      "integrity": "sha512-HFN59MmQXGHVyYadKLVumYsA9dBFun/ldYxipEjzA4196jpLZd8UjEEBLkbEkvfYreDqJhZxYAWFPtrfhNpj4w==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "@babel/template": "^7.27.2",[m
+[31m-        "@babel/types": "^7.28.4"[m
+[31m-      },[m
+[31m-      "engines": {[m
+[31m-        "node": ">=6.9.0"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/@babel/parser": {[m
+[31m-      "version": "7.28.5",[m
+[31m-      "resolved": "https://registry.npmjs.org/@babel/parser/-/parser-7.28.5.tgz",[m
+[31m-      "integrity": "sha512-KKBU1VGYR7ORr3At5HAtUQ+TV3SzRCXmA/8OdDZiLDBIZxVyzXuztPjfLd3BV1PRAQGCMWWSHYhL0F8d5uHBDQ==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "@babel/types": "^7.28.5"[m
+[31m-      },[m
+[31m-      "bin": {[m
+[31m-        "parser": "bin/babel-parser.js"[m
+[31m-      },[m
+[31m-      "engines": {[m
+[31m-        "node": ">=6.0.0"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/@babel/plugin-transform-react-jsx-self": {[m
+[31m-      "version": "7.27.1",[m
+[31m-      "resolved": "https://registry.npmjs.org/@babel/plugin-transform-react-jsx-self/-/plugin-transform-react-jsx-self-7.27.1.tgz",[m
+[31m-      "integrity": "sha512-6UzkCs+ejGdZ5mFFC/OCUrv028ab2fp1znZmCZjAOBKiBK2jXD1O+BPSfX8X2qjJ75fZBMSnQn3Rq2mrBJK2mw==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "@babel/helper-plugin-utils": "^7.27.1"[m
+[31m-      },[m
+[31m-      "engines": {[m
+[31m-        "node": ">=6.9.0"[m
+[31m-      },[m
+[31m-      "peerDependencies": {[m
+[31m-        "@babel/core": "^7.0.0-0"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/@babel/plugin-transform-react-jsx-source": {[m
+[31m-      "version": "7.27.1",[m
+[31m-      "resolved": "https://registry.npmjs.org/@babel/plugin-transform-react-jsx-source/-/plugin-transform-react-jsx-source-7.27.1.tgz",[m
+[31m-      "integrity": "sha512-zbwoTsBruTeKB9hSq73ha66iFeJHuaFkUbwvqElnygoNbj/jHRsSeokowZFN3CZ64IvEqcmmkVe89OPXc7ldAw==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "@babel/helper-plugin-utils": "^7.27.1"[m
+[31m-      },[m
+[31m-      "engines": {[m
+[31m-        "node": ">=6.9.0"[m
+[31m-      },[m
+[31m-      "peerDependencies": {[m
+[31m-        "@babel/core": "^7.0.0-0"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/@babel/template": {[m
+[31m-      "version": "7.27.2",[m
+[31m-      "resolved": "https://registry.npmjs.org/@babel/template/-/template-7.27.2.tgz",[m
+[31m-      "integrity": "sha512-LPDZ85aEJyYSd18/DkjNh4/y1ntkE5KwUHWTiqgRxruuZL2F1yuHligVHLvcHY2vMHXttKFpJn6LwfI7cw7ODw==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "@babel/code-frame": "^7.27.1",[m
+[31m-        "@babel/parser": "^7.27.2",[m
+[31m-        "@babel/types": "^7.27.1"[m
+[31m-      },[m
+[31m-      "engines": {[m
+[31m-        "node": ">=6.9.0"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/@babel/traverse": {[m
+[31m-      "version": "7.28.5",[m
+[31m-      "resolved": "https://registry.npmjs.org/@babel/traverse/-/traverse-7.28.5.tgz",[m
+[31m-      "integrity": "sha512-TCCj4t55U90khlYkVV/0TfkJkAkUg3jZFA3Neb7unZT8CPok7iiRfaX0F+WnqWqt7OxhOn0uBKXCw4lbL8W0aQ==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "@babel/code-frame": "^7.27.1",[m
+[31m-        "@babel/generator": "^7.28.5",[m
+[31m-        "@babel/helper-globals": "^7.28.0",[m
+[31m-        "@babel/parser": "^7.28.5",[m
+[31m-        "@babel/template": "^7.27.2",[m
+[31m-        "@babel/types": "^7.28.5",[m
+[31m-        "debug": "^4.3.1"[m
+[31m-      },[m
+[31m-      "engines": {[m
+[31m-        "node": ">=6.9.0"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/@babel/types": {[m
+[31m-      "version": "7.28.5",[m
+[31m-      "resolved": "https://registry.npmjs.org/@babel/types/-/types-7.28.5.tgz",[m
+[31m-      "integrity": "sha512-qQ5m48eI/MFLQ5PxQj4PFaprjyCTLI37ElWMmNs0K8Lk3dVeOdNpB3ks8jc7yM5CDmVC73eMVk/trk3fgmrUpA==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "@babel/helper-string-parser": "^7.27.1",[m
+[31m-        "@babel/helper-validator-identifier": "^7.28.5"[m
+[31m-      },[m
+[31m-      "engines": {[m
+[31m-        "node": ">=6.9.0"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/@esbuild/linux-x64": {[m
+[31m-      "version": "0.21.5",[m
+[31m-      "resolved": "https://registry.npmjs.org/@esbuild/linux-x64/-/linux-x64-0.21.5.tgz",[m
+[31m-      "integrity": "sha512-1rYdTpyv03iycF1+BhzrzQJCdOuAOtaqHTWJZCWvijKD2N5Xu0TtVC8/+1faWqcP9iBCWOmjmhoH94dH82BxPQ==",[m
+[31m-      "cpu": [[m
+[31m-        "x64"[m
+[31m-      ],[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "optional": true,[m
+[31m-      "os": [[m
+[31m-        "linux"[m
+[31m-      ],[m
+[31m-      "engines": {[m
+[31m-        "node": ">=12"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/@jridgewell/gen-mapping": {[m
+[31m-      "version": "0.3.13",[m
+[31m-      "resolved": "https://registry.npmjs.org/@jridgewell/gen-mapping/-/gen-mapping-0.3.13.tgz",[m
+[31m-      "integrity": "sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "@jridgewell/sourcemap-codec": "^1.5.0",[m
+[31m-        "@jridgewell/trace-mapping": "^0.3.24"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/@jridgewell/remapping": {[m
+[31m-      "version": "2.3.5",[m
+[31m-      "resolved": "https://registry.npmjs.org/@jridgewell/remapping/-/remapping-2.3.5.tgz",[m
+[31m-      "integrity": "sha512-LI9u/+laYG4Ds1TDKSJW2YPrIlcVYOwi2fUC6xB43lueCjgxV4lffOCZCtYFiH6TNOX+tQKXx97T4IKHbhyHEQ==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "@jridgewell/gen-mapping": "^0.3.5",[m
+[31m-        "@jridgewell/trace-mapping": "^0.3.24"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/@jridgewell/resolve-uri": {[m
+[31m-      "version": "3.1.2",[m
+[31m-      "resolved": "https://registry.npmjs.org/@jridgewell/resolve-uri/-/resolve-uri-3.1.2.tgz",[m
+[31m-      "integrity": "sha512-bRISgCIjP20/tbWSPWMEi54QVPRZExkuD9lJL+UIxUKtwVJA8wW1Trb1jMs1RFXo1CBTNZ/5hpC9QvmKWdopKw==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "engines": {[m
+[31m-        "node": ">=6.0.0"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/@jridgewell/sourcemap-codec": {[m
+[31m-      "version": "1.5.5",[m
+[31m-      "resolved": "https://registry.npmjs.org/@jridgewell/sourcemap-codec/-/sourcemap-codec-1.5.5.tgz",[m
+[31m-      "integrity": "sha512-cYQ9310grqxueWbl+WuIUIaiUaDcj7WOq5fVhEljNVgRfOUhY9fy2zTvfoqWsnebh8Sl70VScFbICvJnLKB0Og==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT"[m
+[31m-    },[m
+[31m-    "node_modules/@jridgewell/trace-mapping": {[m
+[31m-      "version": "0.3.31",[m
+[31m-      "resolved": "https://registry.npmjs.org/@jridgewell/trace-mapping/-/trace-mapping-0.3.31.tgz",[m
+[31m-      "integrity": "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "@jridgewell/resolve-uri": "^3.1.0",[m
+[31m-        "@jridgewell/sourcemap-codec": "^1.4.14"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/@rolldown/pluginutils": {[m
+[31m-      "version": "1.0.0-beta.27",[m
+[31m-      "resolved": "https://registry.npmjs.org/@rolldown/pluginutils/-/pluginutils-1.0.0-beta.27.tgz",[m
+[31m-      "integrity": "sha512-+d0F4MKMCbeVUJwG96uQ4SgAznZNSq93I3V+9NHA4OpvqG8mRCpGdKmK8l/dl02h2CCDHwW2FqilnTyDcAnqjA==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT"[m
+[31m-    },[m
+[31m-    "node_modules/@rollup/rollup-linux-x64-gnu": {[m
+[31m-      "version": "4.53.4",[m
+[31m-      "resolved": "https://registry.npmjs.org/@rollup/rollup-linux-x64-gnu/-/rollup-linux-x64-gnu-4.53.4.tgz",[m
+[31m-      "integrity": "sha512-jjEMkzvASQBbzzlzf4os7nzSBd/cvPrpqXCUOqoeCh1dQ4BP3RZCJk8XBeik4MUln3m+8LeTJcY54C/u8wb3DQ==",[m
+[31m-      "cpu": [[m
+[31m-        "x64"[m
+[31m-      ],[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "optional": true,[m
+[31m-      "os": [[m
+[31m-        "linux"[m
+[31m-      ][m
+[31m-    },[m
+[31m-    "node_modules/@types/babel__core": {[m
+[31m-      "version": "7.20.5",[m
+[31m-      "resolved": "https://registry.npmjs.org/@types/babel__core/-/babel__core-7.20.5.tgz",[m
+[31m-      "integrity": "sha512-qoQprZvz5wQFJwMDqeseRXWv3rqMvhgpbXFfVyWhbx9X47POIA6i/+dXefEmZKoAgOaTdaIgNSMqMIU61yRyzA==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "@babel/parser": "^7.20.7",[m
+[31m-        "@babel/types": "^7.20.7",[m
+[31m-        "@types/babel__generator": "*",[m
+[31m-        "@types/babel__template": "*",[m
+[31m-        "@types/babel__traverse": "*"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/@types/babel__generator": {[m
+[31m-      "version": "7.27.0",[m
+[31m-      "resolved": "https://registry.npmjs.org/@types/babel__generator/-/babel__generator-7.27.0.tgz",[m
+[31m-      "integrity": "sha512-ufFd2Xi92OAVPYsy+P4n7/U7e68fex0+Ee8gSG9KX7eo084CWiQ4sdxktvdl0bOPupXtVJPY19zk6EwWqUQ8lg==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "@babel/types": "^7.0.0"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/@types/babel__template": {[m
+[31m-      "version": "7.4.4",[m
+[31m-      "resolved": "https://registry.npmjs.org/@types/babel__template/-/babel__template-7.4.4.tgz",[m
+[31m-      "integrity": "sha512-h/NUaSyG5EyxBIp8YRxo4RMe2/qQgvyowRwVMzhYhBCONbW8PUsg4lkFMrhgZhUe5z3L3MiLDuvyJ/CaPa2A8A==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "@babel/parser": "^7.1.0",[m
+[31m-        "@babel/types": "^7.0.0"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/@types/babel__traverse": {[m
+[31m-      "version": "7.28.0",[m
+[31m-      "resolved": "https://registry.npmjs.org/@types/babel__traverse/-/babel__traverse-7.28.0.tgz",[m
+[31m-      "integrity": "sha512-8PvcXf70gTDZBgt9ptxJ8elBeBjcLOAcOtoO/mPJjtji1+CdGbHgm77om1GrsPxsiE+uXIpNSK64UYaIwQXd4Q==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "@babel/types": "^7.28.2"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/@types/estree": {[m
+[31m-      "version": "1.0.8",[m
+[31m-      "resolved": "https://registry.npmjs.org/@types/estree/-/estree-1.0.8.tgz",[m
+[31m-      "integrity": "sha512-dWHzHa2WqEXI/O1E9OjrocMTKJl2mSrEolh1Iomrv6U+JuNwaHXsXx9bLu5gG7BUWFIN0skIQJQ/L1rIex4X6w==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT"[m
+[31m-    },[m
+[31m-    "node_modules/@vitejs/plugin-react": {[m
+[31m-      "version": "4.7.0",[m
+[31m-      "resolved": "https://registry.npmjs.org/@vitejs/plugin-react/-/plugin-react-4.7.0.tgz",[m
+[31m-      "integrity": "sha512-gUu9hwfWvvEDBBmgtAowQCojwZmJ5mcLn3aufeCsitijs3+f2NsrPtlAWIR6OPiqljl96GVCUbLe0HyqIpVaoA==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "@babel/core": "^7.28.0",[m
+[31m-        "@babel/plugin-transform-react-jsx-self": "^7.27.1",[m
+[31m-        "@babel/plugin-transform-react-jsx-source": "^7.27.1",[m
+[31m-        "@rolldown/pluginutils": "1.0.0-beta.27",[m
+[31m-        "@types/babel__core": "^7.20.5",[m
+[31m-        "react-refresh": "^0.17.0"[m
+[31m-      },[m
+[31m-      "engines": {[m
+[31m-        "node": "^14.18.0 || >=16.0.0"[m
+[31m-      },[m
+[31m-      "peerDependencies": {[m
+[31m-        "vite": "^4.2.0 || ^5.0.0 || ^6.0.0 || ^7.0.0"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/baseline-browser-mapping": {[m
+[31m-      "version": "2.9.7",[m
+[31m-      "resolved": "https://registry.npmjs.org/baseline-browser-mapping/-/baseline-browser-mapping-2.9.7.tgz",[m
+[31m-      "integrity": "sha512-k9xFKplee6KIio3IDbwj+uaCLpqzOwakOgmqzPezM0sFJlFKcg30vk2wOiAJtkTSfx0SSQDSe8q+mWA/fSH5Zg==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "Apache-2.0",[m
+[31m-      "bin": {[m
+[31m-        "baseline-browser-mapping": "dist/cli.js"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/browserslist": {[m
+[31m-      "version": "4.28.1",[m
+[31m-      "resolved": "https://registry.npmjs.org/browserslist/-/browserslist-4.28.1.tgz",[m
+[31m-      "integrity": "sha512-ZC5Bd0LgJXgwGqUknZY/vkUQ04r8NXnJZ3yYi4vDmSiZmC/pdSN0NbNRPxZpbtO4uAfDUAFffO8IZoM3Gj8IkA==",[m
+[31m-      "dev": true,[m
+[31m-      "funding": [[m
+[31m-        {[m
+[31m-          "type": "opencollective",[m
+[31m-          "url": "https://opencollective.com/browserslist"[m
+[31m-        },[m
+[31m-        {[m
+[31m-          "type": "tidelift",[m
+[31m-          "url": "https://tidelift.com/funding/github/npm/browserslist"[m
+[31m-        },[m
+[31m-        {[m
+[31m-          "type": "github",[m
+[31m-          "url": "https://github.com/sponsors/ai"[m
+[31m-        }[m
+[31m-      ],[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "baseline-browser-mapping": "^2.9.0",[m
+[31m-        "caniuse-lite": "^1.0.30001759",[m
+[31m-        "electron-to-chromium": "^1.5.263",[m
+[31m-        "node-releases": "^2.0.27",[m
+[31m-        "update-browserslist-db": "^1.2.0"[m
+[31m-      },[m
+[31m-      "bin": {[m
+[31m-        "browserslist": "cli.js"[m
+[31m-      },[m
+[31m-      "engines": {[m
+[31m-        "node": "^6 || ^7 || ^8 || ^9 || ^10 || ^11 || ^12 || >=13.7"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/caniuse-lite": {[m
+[31m-      "version": "1.0.30001760",[m
+[31m-      "resolved": "https://registry.npmjs.org/caniuse-lite/-/caniuse-lite-1.0.30001760.tgz",[m
+[31m-      "integrity": "sha512-7AAMPcueWELt1p3mi13HR/LHH0TJLT11cnwDJEs3xA4+CK/PLKeO9Kl1oru24htkyUKtkGCvAx4ohB0Ttry8Dw==",[m
+[31m-      "dev": true,[m
+[31m-      "funding": [[m
+[31m-        {[m
+[31m-          "type": "opencollective",[m
+[31m-          "url": "https://opencollective.com/browserslist"[m
+[31m-        },[m
+[31m-        {[m
+[31m-          "type": "tidelift",[m
+[31m-          "url": "https://tidelift.com/funding/github/npm/caniuse-lite"[m
+[31m-        },[m
+[31m-        {[m
+[31m-          "type": "github",[m
+[31m-          "url": "https://github.com/sponsors/ai"[m
+[31m-        }[m
+[31m-      ],[m
+[31m-      "license": "CC-BY-4.0"[m
+[31m-    },[m
+[31m-    "node_modules/convert-source-map": {[m
+[31m-      "version": "2.0.0",[m
+[31m-      "resolved": "https://registry.npmjs.org/convert-source-map/-/convert-source-map-2.0.0.tgz",[m
+[31m-      "integrity": "sha512-Kvp459HrV2FEJ1CAsi1Ku+MY3kasH19TFykTz2xWmMeq6bk2NU3XXvfJ+Q61m0xktWwt+1HSYf3JZsTms3aRJg==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT"[m
+[31m-    },[m
+[31m-    "node_modules/debug": {[m
+[31m-      "version": "4.4.3",[m
+[31m-      "resolved": "https://registry.npmjs.org/debug/-/debug-4.4.3.tgz",[m
+[31m-      "integrity": "sha512-RGwwWnwQvkVfavKVt22FGLw+xYSdzARwm0ru6DhTVA3umU5hZc28V3kO4stgYryrTlLpuvgI9GiijltAjNbcqA==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "ms": "^2.1.3"[m
+[31m-      },[m
+[31m-      "engines": {[m
+[31m-        "node": ">=6.0"[m
+[31m-      },[m
+[31m-      "peerDependenciesMeta": {[m
+[31m-        "supports-color": {[m
+[31m-          "optional": true[m
+[31m-        }[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/electron-to-chromium": {[m
+[31m-      "version": "1.5.267",[m
+[31m-      "resolved": "https://registry.npmjs.org/electron-to-chromium/-/electron-to-chromium-1.5.267.tgz",[m
+[31m-      "integrity": "sha512-0Drusm6MVRXSOJpGbaSVgcQsuB4hEkMpHXaVstcPmhu5LIedxs1xNK/nIxmQIU/RPC0+1/o0AVZfBTkTNJOdUw==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "ISC"[m
+[31m-    },[m
+[31m-    "node_modules/esbuild": {[m
+[31m-      "version": "0.21.5",[m
+[31m-      "resolved": "https://registry.npmjs.org/esbuild/-/esbuild-0.21.5.tgz",[m
+[31m-      "integrity": "sha512-mg3OPMV4hXywwpoDxu3Qda5xCKQi+vCTZq8S9J/EpkhB2HzKXq4SNFZE3+NK93JYxc8VMSep+lOUSC/RVKaBqw==",[m
+[31m-      "dev": true,[m
+[31m-      "hasInstallScript": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "bin": {[m
+[31m-        "esbuild": "bin/esbuild"[m
+[31m-      },[m
+[31m-      "engines": {[m
+[31m-        "node": ">=12"[m
+[31m-      },[m
+[31m-      "optionalDependencies": {[m
+[31m-        "@esbuild/aix-ppc64": "0.21.5",[m
+[31m-        "@esbuild/android-arm": "0.21.5",[m
+[31m-        "@esbuild/android-arm64": "0.21.5",[m
+[31m-        "@esbuild/android-x64": "0.21.5",[m
+[31m-        "@esbuild/darwin-arm64": "0.21.5",[m
+[31m-        "@esbuild/darwin-x64": "0.21.5",[m
+[31m-        "@esbuild/freebsd-arm64": "0.21.5",[m
+[31m-        "@esbuild/freebsd-x64": "0.21.5",[m
+[31m-        "@esbuild/linux-arm": "0.21.5",[m
+[31m-        "@esbuild/linux-arm64": "0.21.5",[m
+[31m-        "@esbuild/linux-ia32": "0.21.5",[m
+[31m-        "@esbuild/linux-loong64": "0.21.5",[m
+[31m-        "@esbuild/linux-mips64el": "0.21.5",[m
+[31m-        "@esbuild/linux-ppc64": "0.21.5",[m
+[31m-        "@esbuild/linux-riscv64": "0.21.5",[m
+[31m-        "@esbuild/linux-s390x": "0.21.5",[m
+[31m-        "@esbuild/linux-x64": "0.21.5",[m
+[31m-        "@esbuild/netbsd-x64": "0.21.5",[m
+[31m-        "@esbuild/openbsd-x64": "0.21.5",[m
+[31m-        "@esbuild/sunos-x64": "0.21.5",[m
+[31m-        "@esbuild/win32-arm64": "0.21.5",[m
+[31m-        "@esbuild/win32-ia32": "0.21.5",[m
+[31m-        "@esbuild/win32-x64": "0.21.5"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/escalade": {[m
+[31m-      "version": "3.2.0",[m
+[31m-      "resolved": "https://registry.npmjs.org/escalade/-/escalade-3.2.0.tgz",[m
+[31m-      "integrity": "sha512-WUj2qlxaQtO4g6Pq5c29GTcWGDyd8itL8zTlipgECz3JesAiiOKotd8JU6otB3PACgG6xkJUyVhboMS+bje/jA==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "engines": {[m
+[31m-        "node": ">=6"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/gensync": {[m
+[31m-      "version": "1.0.0-beta.2",[m
+[31m-      "resolved": "https://registry.npmjs.org/gensync/-/gensync-1.0.0-beta.2.tgz",[m
+[31m-      "integrity": "sha512-3hN7NaskYvMDLQY55gnW3NQ+mesEAepTqlg+VEbj7zzqEMBVNhzcGYYeqFo/TlYz6eQiFcp1HcsCZO+nGgS8zg==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "engines": {[m
+[31m-        "node": ">=6.9.0"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/js-tokens": {[m
+[31m-      "version": "4.0.0",[m
+[31m-      "resolved": "https://registry.npmjs.org/js-tokens/-/js-tokens-4.0.0.tgz",[m
+[31m-      "integrity": "sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==",[m
+[31m-      "license": "MIT"[m
+[31m-    },[m
+[31m-    "node_modules/jsesc": {[m
+[31m-      "version": "3.1.0",[m
+[31m-      "resolved": "https://registry.npmjs.org/jsesc/-/jsesc-3.1.0.tgz",[m
+[31m-      "integrity": "sha512-/sM3dO2FOzXjKQhJuo0Q173wf2KOo8t4I8vHy6lF9poUp7bKT0/NHE8fPX23PwfhnykfqnC2xRxOnVw5XuGIaA==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "bin": {[m
+[31m-        "jsesc": "bin/jsesc"[m
+[31m-      },[m
+[31m-      "engines": {[m
+[31m-        "node": ">=6"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/json5": {[m
+[31m-      "version": "2.2.3",[m
+[31m-      "resolved": "https://registry.npmjs.org/json5/-/json5-2.2.3.tgz",[m
+[31m-      "integrity": "sha512-XmOWe7eyHYH14cLdVPoyg+GOH3rYX++KpzrylJwSW98t3Nk+U8XOl8FWKOgwtzdb8lXGf6zYwDUzeHMWfxasyg==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "bin": {[m
+[31m-        "json5": "lib/cli.js"[m
+[31m-      },[m
+[31m-      "engines": {[m
+[31m-        "node": ">=6"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/loose-envify": {[m
+[31m-      "version": "1.4.0",[m
+[31m-      "resolved": "https://registry.npmjs.org/loose-envify/-/loose-envify-1.4.0.tgz",[m
+[31m-      "integrity": "sha512-lyuxPGr/Wfhrlem2CL/UcnUc1zcqKAImBDzukY7Y5F/yQiNdko6+fRLevlw1HgMySw7f611UIY408EtxRSoK3Q==",[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "js-tokens": "^3.0.0 || ^4.0.0"[m
+[31m-      },[m
+[31m-      "bin": {[m
+[31m-        "loose-envify": "cli.js"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/lru-cache": {[m
+[31m-      "version": "5.1.1",[m
+[31m-      "resolved": "https://registry.npmjs.org/lru-cache/-/lru-cache-5.1.1.tgz",[m
+[31m-      "integrity": "sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "ISC",[m
+[31m-      "dependencies": {[m
+[31m-        "yallist": "^3.0.2"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/ms": {[m
+[31m-      "version": "2.1.3",[m
+[31m-      "resolved": "https://registry.npmjs.org/ms/-/ms-2.1.3.tgz",[m
+[31m-      "integrity": "sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT"[m
+[31m-    },[m
+[31m-    "node_modules/nanoid": {[m
+[31m-      "version": "3.3.11",[m
+[31m-      "resolved": "https://registry.npmjs.org/nanoid/-/nanoid-3.3.11.tgz",[m
+[31m-      "integrity": "sha512-N8SpfPUnUp1bK+PMYW8qSWdl9U+wwNWI4QKxOYDy9JAro3WMX7p2OeVRF9v+347pnakNevPmiHhNmZ2HbFA76w==",[m
+[31m-      "dev": true,[m
+[31m-      "funding": [[m
+[31m-        {[m
+[31m-          "type": "github",[m
+[31m-          "url": "https://github.com/sponsors/ai"[m
+[31m-        }[m
+[31m-      ],[m
+[31m-      "license": "MIT",[m
+[31m-      "bin": {[m
+[31m-        "nanoid": "bin/nanoid.cjs"[m
+[31m-      },[m
+[31m-      "engines": {[m
+[31m-        "node": "^10 || ^12 || ^13.7 || ^14 || >=15.0.1"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/node-releases": {[m
+[31m-      "version": "2.0.27",[m
+[31m-      "resolved": "https://registry.npmjs.org/node-releases/-/node-releases-2.0.27.tgz",[m
+[31m-      "integrity": "sha512-nmh3lCkYZ3grZvqcCH+fjmQ7X+H0OeZgP40OierEaAptX4XofMh5kwNbWh7lBduUzCcV/8kZ+NDLCwm2iorIlA==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT"[m
+[31m-    },[m
+[31m-    "node_modules/picocolors": {[m
+[31m-      "version": "1.1.1",[m
+[31m-      "resolved": "https://registry.npmjs.org/picocolors/-/picocolors-1.1.1.tgz",[m
+[31m-      "integrity": "sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "ISC"[m
+[31m-    },[m
+[31m-    "node_modules/postcss": {[m
+[31m-      "version": "8.5.6",[m
+[31m-      "resolved": "https://registry.npmjs.org/postcss/-/postcss-8.5.6.tgz",[m
+[31m-      "integrity": "sha512-3Ybi1tAuwAP9s0r1UQ2J4n5Y0G05bJkpUIO0/bI9MhwmD70S5aTWbXGBwxHrelT+XM1k6dM0pk+SwNkpTRN7Pg==",[m
+[31m-      "dev": true,[m
+[31m-      "funding": [[m
+[31m-        {[m
+[31m-          "type": "opencollective",[m
+[31m-          "url": "https://opencollective.com/postcss/"[m
+[31m-        },[m
+[31m-        {[m
+[31m-          "type": "tidelift",[m
+[31m-          "url": "https://tidelift.com/funding/github/npm/postcss"[m
+[31m-        },[m
+[31m-        {[m
+[31m-          "type": "github",[m
+[31m-          "url": "https://github.com/sponsors/ai"[m
+[31m-        }[m
+[31m-      ],[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "nanoid": "^3.3.11",[m
+[31m-        "picocolors": "^1.1.1",[m
+[31m-        "source-map-js": "^1.2.1"[m
+[31m-      },[m
+[31m-      "engines": {[m
+[31m-        "node": "^10 || ^12 || >=14"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/react": {[m
+[31m-      "version": "18.3.1",[m
+[31m-      "resolved": "https://registry.npmjs.org/react/-/react-18.3.1.tgz",[m
+[31m-      "integrity": "sha512-wS+hAgJShR0KhEvPJArfuPVN1+Hz1t0Y6n5jLrGQbkb4urgPE/0Rve+1kMB1v/oWgHgm4WIcV+i7F2pTVj+2iQ==",[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "loose-envify": "^1.1.0"[m
+[31m-      },[m
+[31m-      "engines": {[m
+[31m-        "node": ">=0.10.0"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/react-dom": {[m
+[31m-      "version": "18.3.1",[m
+[31m-      "resolved": "https://registry.npmjs.org/react-dom/-/react-dom-18.3.1.tgz",[m
+[31m-      "integrity": "sha512-5m4nQKp+rZRb09LNH59GM4BxTh9251/ylbKIbpe7TpGxfJ+9kv6BLkLBXIjjspbgbnIBNqlI23tRnTWT0snUIw==",[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "loose-envify": "^1.1.0",[m
+[31m-        "scheduler": "^0.23.2"[m
+[31m-      },[m
+[31m-      "peerDependencies": {[m
+[31m-        "react": "^18.3.1"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/react-refresh": {[m
+[31m-      "version": "0.17.0",[m
+[31m-      "resolved": "https://registry.npmjs.org/react-refresh/-/react-refresh-0.17.0.tgz",[m
+[31m-      "integrity": "sha512-z6F7K9bV85EfseRCp2bzrpyQ0Gkw1uLoCel9XBVWPg/TjRj94SkJzUTGfOa4bs7iJvBWtQG0Wq7wnI0syw3EBQ==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "engines": {[m
+[31m-        "node": ">=0.10.0"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/rollup": {[m
+[31m-      "version": "4.53.4",[m
+[31m-      "resolved": "https://registry.npmjs.org/rollup/-/rollup-4.53.4.tgz",[m
+[31m-      "integrity": "sha512-YpXaaArg0MvrnJpvduEDYIp7uGOqKXbH9NsHGQ6SxKCOsNAjZF018MmxefFUulVP2KLtiGw1UvZbr+/ekjvlDg==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "@types/estree": "1.0.8"[m
+[31m-      },[m
+[31m-      "bin": {[m
+[31m-        "rollup": "dist/bin/rollup"[m
+[31m-      },[m
+[31m-      "engines": {[m
+[31m-        "node": ">=18.0.0",[m
+[31m-        "npm": ">=8.0.0"[m
+[31m-      },[m
+[31m-      "optionalDependencies": {[m
+[31m-        "@rollup/rollup-android-arm-eabi": "4.53.4",[m
+[31m-        "@rollup/rollup-android-arm64": "4.53.4",[m
+[31m-        "@rollup/rollup-darwin-arm64": "4.53.4",[m
+[31m-        "@rollup/rollup-darwin-x64": "4.53.4",[m
+[31m-        "@rollup/rollup-freebsd-arm64": "4.53.4",[m
+[31m-        "@rollup/rollup-freebsd-x64": "4.53.4",[m
+[31m-        "@rollup/rollup-linux-arm-gnueabihf": "4.53.4",[m
+[31m-        "@rollup/rollup-linux-arm-musleabihf": "4.53.4",[m
+[31m-        "@rollup/rollup-linux-arm64-gnu": "4.53.4",[m
+[31m-        "@rollup/rollup-linux-arm64-musl": "4.53.4",[m
+[31m-        "@rollup/rollup-linux-loong64-gnu": "4.53.4",[m
+[31m-        "@rollup/rollup-linux-ppc64-gnu": "4.53.4",[m
+[31m-        "@rollup/rollup-linux-riscv64-gnu": "4.53.4",[m
+[31m-        "@rollup/rollup-linux-riscv64-musl": "4.53.4",[m
+[31m-        "@rollup/rollup-linux-s390x-gnu": "4.53.4",[m
+[31m-        "@rollup/rollup-linux-x64-gnu": "4.53.4",[m
+[31m-        "@rollup/rollup-linux-x64-musl": "4.53.4",[m
+[31m-        "@rollup/rollup-openharmony-arm64": "4.53.4",[m
+[31m-        "@rollup/rollup-win32-arm64-msvc": "4.53.4",[m
+[31m-        "@rollup/rollup-win32-ia32-msvc": "4.53.4",[m
+[31m-        "@rollup/rollup-win32-x64-gnu": "4.53.4",[m
+[31m-        "@rollup/rollup-win32-x64-msvc": "4.53.4",[m
+[31m-        "fsevents": "~2.3.2"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/scheduler": {[m
+[31m-      "version": "0.23.2",[m
+[31m-      "resolved": "https://registry.npmjs.org/scheduler/-/scheduler-0.23.2.tgz",[m
+[31m-      "integrity": "sha512-UOShsPwz7NrMUqhR6t0hWjFduvOzbtv7toDH1/hIrfRNIDBnnBWd0CwJTGvTpngVlmwGCdP9/Zl/tVrDqcuYzQ==",[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "loose-envify": "^1.1.0"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/semver": {[m
+[31m-      "version": "6.3.1",[m
+[31m-      "resolved": "https://registry.npmjs.org/semver/-/semver-6.3.1.tgz",[m
+[31m-      "integrity": "sha512-BR7VvDCVHO+q2xBEWskxS6DJE1qRnb7DxzUrogb71CWoSficBxYsiAGd+Kl0mmq/MprG9yArRkyrQxTO6XjMzA==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "ISC",[m
+[31m-      "bin": {[m
+[31m-        "semver": "bin/semver.js"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/source-map-js": {[m
+[31m-      "version": "1.2.1",[m
+[31m-      "resolved": "https://registry.npmjs.org/source-map-js/-/source-map-js-1.2.1.tgz",[m
+[31m-      "integrity": "sha512-UXWMKhLOwVKb728IUtQPXxfYU+usdybtUrK/8uGE8CQMvrhOpwvzDBwj0QhSL7MQc7vIsISBG8VQ8+IDQxpfQA==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "BSD-3-Clause",[m
+[31m-      "engines": {[m
+[31m-        "node": ">=0.10.0"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/update-browserslist-db": {[m
+[31m-      "version": "1.2.2",[m
+[31m-      "resolved": "https://registry.npmjs.org/update-browserslist-db/-/update-browserslist-db-1.2.2.tgz",[m
+[31m-      "integrity": "sha512-E85pfNzMQ9jpKkA7+TJAi4TJN+tBCuWh5rUcS/sv6cFi+1q9LYDwDI5dpUL0u/73EElyQ8d3TEaeW4sPedBqYA==",[m
+[31m-      "dev": true,[m
+[31m-      "funding": [[m
+[31m-        {[m
+[31m-          "type": "opencollective",[m
+[31m-          "url": "https://opencollective.com/browserslist"[m
+[31m-        },[m
+[31m-        {[m
+[31m-          "type": "tidelift",[m
+[31m-          "url": "https://tidelift.com/funding/github/npm/browserslist"[m
+[31m-        },[m
+[31m-        {[m
+[31m-          "type": "github",[m
+[31m-          "url": "https://github.com/sponsors/ai"[m
+[31m-        }[m
+[31m-      ],[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "escalade": "^3.2.0",[m
+[31m-        "picocolors": "^1.1.1"[m
+[31m-      },[m
+[31m-      "bin": {[m
+[31m-        "update-browserslist-db": "cli.js"[m
+[31m-      },[m
+[31m-      "peerDependencies": {[m
+[31m-        "browserslist": ">= 4.21.0"[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/vite": {[m
+[31m-      "version": "5.4.21",[m
+[31m-      "resolved": "https://registry.npmjs.org/vite/-/vite-5.4.21.tgz",[m
+[31m-      "integrity": "sha512-o5a9xKjbtuhY6Bi5S3+HvbRERmouabWbyUcpXXUA1u+GNUKoROi9byOJ8M0nHbHYHkYICiMlqxkg1KkYmm25Sw==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "MIT",[m
+[31m-      "dependencies": {[m
+[31m-        "esbuild": "^0.21.3",[m
+[31m-        "postcss": "^8.4.43",[m
+[31m-        "rollup": "^4.20.0"[m
+[31m-      },[m
+[31m-      "bin": {[m
+[31m-        "vite": "bin/vite.js"[m
+[31m-      },[m
+[31m-      "engines": {[m
+[31m-        "node": "^18.0.0 || >=20.0.0"[m
+[31m-      },[m
+[31m-      "funding": {[m
+[31m-        "url": "https://github.com/vitejs/vite?sponsor=1"[m
+[31m-      },[m
+[31m-      "optionalDependencies": {[m
+[31m-        "fsevents": "~2.3.3"[m
+[31m-      },[m
+[31m-      "peerDependencies": {[m
+[31m-        "@types/node": "^18.0.0 || >=20.0.0",[m
+[31m-        "less": "*",[m
+[31m-        "lightningcss": "^1.21.0",[m
+[31m-        "sass": "*",[m
+[31m-        "sass-embedded": "*",[m
+[31m-        "stylus": "*",[m
+[31m-        "sugarss": "*",[m
+[31m-        "terser": "^5.4.0"[m
+[31m-      },[m
+[31m-      "peerDependenciesMeta": {[m
+[31m-        "@types/node": {[m
+[31m-          "optional": true[m
+[31m-        },[m
+[31m-        "less": {[m
+[31m-          "optional": true[m
+[31m-        },[m
+[31m-        "lightningcss": {[m
+[31m-          "optional": true[m
+[31m-        },[m
+[31m-        "sass": {[m
+[31m-          "optional": true[m
+[31m-        },[m
+[31m-        "sass-embedded": {[m
+[31m-          "optional": true[m
+[31m-        },[m
+[31m-        "stylus": {[m
+[31m-          "optional": true[m
+[31m-        },[m
+[31m-        "sugarss": {[m
+[31m-          "optional": true[m
+[31m-        },[m
+[31m-        "terser": {[m
+[31m-          "optional": true[m
+[31m-        }[m
+[31m-      }[m
+[31m-    },[m
+[31m-    "node_modules/yallist": {[m
+[31m-      "version": "3.1.1",[m
+[31m-      "resolved": "https://registry.npmjs.org/yallist/-/yallist-3.1.1.tgz",[m
+[31m-      "integrity": "sha512-a4UGQaWPH59mOXUYnAG2ewncQS4i4F43Tv3JoAM+s2VDAmS9NsK8GpDMLrCHPksFT7h3K6TOoUNn2pb7RoXx4g==",[m
+[31m-      "dev": true,[m
+[31m-      "license": "ISC"[m
+[31m-    }[m
+[31m-  }[m
+[31m-}[m
+[1mdiff --git a/node_modules/@esbuild/linux-x64/README.md b/node_modules/@esbuild/linux-x64/README.md[m
+[1mdeleted file mode 100644[m
+[1mindex b2f19300..00000000[m
+[1m--- a/node_modules/@esbuild/linux-x64/README.md[m
+[1m+++ /dev/null[m
+[36m@@ -1,3 +0,0 @@[m
+[31m-# esbuild[m
+[31m-[m
+[31m-This is the Linux 64-bit binary for esbuild, a JavaScript bundler and minifier. See https://github.com/evanw/esbuild for details.[m
+[1mdiff --git a/node_modules/@esbuild/linux-x64/bin/esbuild b/node_modules/@esbuild/linux-x64/bin/esbuild[m
+[1mdeleted file mode 100755[m
+[1mindex 288f7689..00000000[m
+Binary files a/node_modules/@esbuild/linux-x64/bin/esbuild and /dev/null differ
+[1mdiff --git a/node_modules/@esbuild/linux-x64/package.json b/node_modules/@esbuild/linux-x64/package.json[m
+[1mdeleted file mode 100644[m
+[1mindex b70b09ec..00000000[m
+[1m--- a/node_modules/@esbuild/linux-x64/package.json[m
+[1m+++ /dev/null[m
+[36m@@ -1,20 +0,0 @@[m
+[31m-{[m
+[31m-  "name": "@esbuild/linux-x64",[m
+[31m-  "version": "0.21.5",[m
+[31m-  "description": "The Linux 64-bit binary for esbuild, a JavaScript bundler.",[m
+[31m-  "repository": {[m
+[31m-    "type": "git",[m
+[31m-    "url": "git+https://github.com/evanw/esbuild.git"[m
+[31m-  },[m
+[31m-  "license": "MIT",[m
+[31m-  "preferUnplugged": true,[m
+[31m-  "engines": {[m
+[31m-    "node": ">=12"[m
+[31m-  },[m
+[31m-  "os": [[m
+[31m-    "linux"[m
+[31m-  ],[m
+[31m-  "cpu": [[m
+[31m-    "x64"[m
+[31m-  ][m
+[31m-}[m
+[1mdiff --git a/node_modules/@rollup/rollup-linux-x64-gnu/README.md b/node_modules/@rollup/rollup-linux-x64-gnu/README.md[m
+[1mdeleted file mode 100644[m
+[1mindex cabe280f..00000000[m
+[1m--- a/node_modules/@rollup/rollup-linux-x64-gnu/README.md[m
+[1m+++ /dev/null[m
+[36m@@ -1,3 +0,0 @@[m
+[31m-# `@rollup/rollup-linux-x64-gnu`[m
+[31m-[m
+[31m-This is the **x86_64-unknown-linux-gnu** binary for `rollup`[m
+[1mdiff --git a/node_modules/@rollup/rollup-linux-x64-gnu/package.json b/node_modules/@rollup/rollup-linux-x64-gnu/package.json[m
+[1mdeleted file mode 100644[m
+[1mindex e32bcc0c..00000000[m
+[1m--- a/node_modules/@rollup/rollup-linux-x64-gnu/package.json[m
+[1m+++ /dev/null[m
+[36m@@ -1,25 +0,0 @@[m
+[31m-{[m
+[31m-  "name": "@rollup/rollup-linux-x64-gnu",[m
+[31m-  "version": "4.53.4",[m
+[31m-  "os": [[m
+[31m-    "linux"[m
+[31m-  ],[m
+[31m-  "cpu": [[m
+[31m-    "x64"[m
+[31m-  ],[m
+[31m-  "files": [[m
+[31m-    "rollup.linux-x64-gnu.node"[m
+[31m-  ],[m
+[31m-  "description": "Native bindings for Rollup",[m
+[31m-  "author": "Lukas Taegert-Atkinson",[m
+[31m-  "homepage": "https://rollupjs.org/",[m
+[31m-  "license": "MIT",[m
+[31m-  "repository": {[m
+[31m-    "type": "git",[m
+[31m-    "url": "git+https://github.com/rollup/rollup.git"[m
+[31m-  },[m
+[31m-  "libc": [[m
+[31m-    "glibc"[m
+[31m-  ],[m
+[31m-  "main": "./rollup.linux-x64-gnu.node"[m
+[31m-}[m
+\ No newline at end of file[m
+[1mdiff --git a/node_modules/@rollup/rollup-linux-x64-gnu/rollup.linux-x64-gnu.node b/node_modules/@rollup/rollup-linux-x64-gnu/rollup.linux-x64-gnu.node[m
+[1mdeleted file mode 100644[m
+[1mindex 8d70e100..00000000[m
+Binary files a/node_modules/@rollup/rollup-linux-x64-gnu/rollup.linux-x64-gnu.node and /dev/null differ
+[1mdiff --git a/node_modules/@types/estree/LICENSE b/node_modules/@types/estree/LICENSE[m
+[1mdeleted file mode 100644[m
+[1mindex 9e841e7a..00000000[m
+[1m--- a/node_modules/@types/estree/LICENSE[m
+[1m+++ /dev/null[m
+[36m@@ -1,21 +0,0 @@[m
+[31m-    MIT License[m
+[31m-[m
+[31m-    Copyright (c) Microsoft Corporation.[m
+[31m-[m
+[31m-    Permission is hereby granted, free of charge, to any person obtaining a copy[m
+[31m-    of this software and associated documentation files (the "Software"), to deal[m
+[31m-    in the Software without restriction, including without limitation the rights[m
+[31m-    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell[m
+[31m-    copies of the Software, and to permit persons to whom the Software is[m
+[31m-    furnished to do so, subject to the following conditions:[m
+[31m-[m
+[31m-    The above copyright notice and this permission notice shall be included in all[m
+[31m-    copies or substantial portions of the Software.[m
+[31m-[m
+[31m-    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR[m
+[31m-    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,[m
+[31m-    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE[m
+[31m-    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER[m
+[31m-    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,[m
+[31m-    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE[m
+[31m-    SOFTWARE[m
+[1mdiff --git a/node_modules/@types/estree/README.md b/node_modules/@types/estree/README.md[m
+[1mdeleted file mode 100644[m
+[1mindex 2af760b2..00000000[m
+[1m--- a/node_modules/@types/estree/README.md[m
+[1m+++ /dev/null[m
+[36m@@ -1,15 +0,0 @@[m
+[31m-# Installation[m
+[31m-> `npm install --save @types/estree`[m
+[31m-[m
+[31m-# Summary[m
+[31m-This package contains type definitions for estree (https://github.com/estree/estree).[m
+[31m-[m
+[31m-# Details[m
+[31m-Files were exported from https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/estree.[m
+[31m-[m
+[31m-### Additional Details[m
+[31m- * Last updated: Fri, 06 Jun 2025 00:04:33 GMT[m
+[31m- * Dependencies: none[m
+[31m-[m
+[31m-# Credits[m
+[31m-These definitions were written by [RReverser](https://github.com/RReverser).[m
+[1mdiff --git a/node_modules/@types/estree/flow.d.ts b/node_modules/@types/estree/flow.d.ts[m
+[1mdeleted file mode 100644[m
+[1mindex 9d001a92..00000000[m
+[1m--- a/node_modules/@types/estree/flow.d.ts[m
+[1m+++ /dev/null[m
+[36m@@ -1,167 +0,0 @@[m
+[31m-declare namespace ESTree {[m
+[31m-    interface FlowTypeAnnotation extends Node {}[m
+[31m-[m
+[31m-    interface FlowBaseTypeAnnotation extends FlowTypeAnnotation {}[m
+[31m-[m
+[31m-    interface FlowLiteralTypeAnnotation extends FlowTypeAnnotation, Literal {}[m
+[31m-[m
+[31m-    interface FlowDeclaration extends Declaration {}[m
+[31m-[m
+[31m-    interface AnyTypeAnnotation extends FlowBaseTypeAnnotation {}[m
+[31m-[m
+[31m-    interface ArrayTypeAnnotation extends FlowTypeAnnotation {[m
+[31m-        elementType: FlowTypeAnnotation;[m
+[31m-    }[m
+[31m-[m
+[31m-    interface BooleanLiteralTypeAnnotation extends FlowLiteralTypeAnnotation {}[m
+[31m-[m
+[31m-    interface BooleanTypeAnnotation extends FlowBaseTypeAnnotation {}[m
+[31m-[m
+[31m-    interface ClassImplements extends Node {[m
+[31m-        id: Identifier;[m
+[31m-        typeParameters?: TypeParameterInstantiation | null;[m
+[31m-    }[m
+[31m-[m
+[31m-    interface ClassProperty {[m
+[31m-        key: Expression;[m
+[31m-        value?: Expression | null;[m
+[31m-        typeAnnotation?: TypeAnnotation | null;[m
+[31m-        computed: boolean;[m
+[31m-        static: boolean;[m
+[31m-    }[m
+[31m-[m
+[31m-    interface DeclareClass extends FlowDeclaration {[m
+[31m-        id: Identifier;[m
+[31m-        typeParameters?: TypeParameterDeclaration | null;[m
+[31m-        body: ObjectTypeAnnotation;[m
+[31m-        extends: InterfaceExtends[];[m
+[31m-    }[m
+[31m-[m
+[31m-    interface DeclareFunction extends FlowDeclaration {[m
+[31m-        id: Identifier;[m
+[31m-    }[m
+[31m-[m
+[31m-    interface DeclareModule extends FlowDeclaration {[m
+[31m-        id: Literal | Identifier;[m
+[31m-        body: BlockStatement;[m
+[31m-    }[m
+[31m-[m
+[31m-    interface DeclareVariable extends FlowDeclaration {[m
+[31m-        id: Identifier;[m
+[31m-    }[m
+[31m-[m
+[31m-    interface FunctionTypeAnnotation extends FlowTypeAnnotation {[m
+[31m-        params: FunctionTypeParam[];[m
+[31m-        returnType: FlowTypeAnnotation;[m
+[31m-        rest?: FunctionTypeParam | null;[m
+[31m-        typeParameters?: TypeParameterDeclaration | null;[m
+[31m-    }[m
+[31m-[m
+[31m-    interface FunctionTypeParam {[m
+[31m-        name: Identifier;[m
+[31m-        typeAnnotation: FlowTypeAnnotation;[m
+[31m-        optional: boolean;[m
+[31m-    }[m
+[31m-[m
+[31m-    interface GenericTypeAnnotation extends FlowTypeAnnotation {[m
+[31m-        id: Identifier | QualifiedTypeIdentifier;[m
+[31m-        typeParameters?: TypeParameterInstantiation | null;[m
+[31m-    }[m
+[31m-[m
+[31m-    interface InterfaceExtends extends Node {[m
+[31m-        id: Identifier | QualifiedTypeIdentifier;[m
+[31m-        typeParameters?: TypeParameterInstantiation | null;[m
+[31m-    }[m
+[31m-[m
+[31m-    interface InterfaceDeclaration extends FlowDeclaration {[m
+[31m-        id: Identifier;[m
+[31m-        typeParameters?: TypeParameterDeclaration | null;[m
+[31m-        extends: InterfaceExtends[];[m
+[31m-        body: ObjectTypeAnnotation;[m
+[31m-    }[m
+[31m-[m
+[31m-    interface IntersectionTypeAnnotation extends FlowTypeAnnotation {[m
+[31m-        types: FlowTypeAnnotation[];[m
+[31m-    }[m
+[31m-[m
+[31m-    interface MixedTypeAnnotation extends FlowBaseTypeAnnotation {}[m
+[31m-[m
+[31m-    interface NullableTypeAnnotation extends FlowTypeAnnotation {[m
+[31m-        typeAnnotation: TypeAnnotation;[m
+[31m-    }[m
+[31m-[m
+[31m-    interface NumberLiteralTypeAnnotation extends FlowLiteralTypeAnnotation {}[m
+[31m-[m
+[31m-    interface NumberTypeAnnotation extends FlowBaseTypeAnnotation {}[m
+[31m-[m
+[31m-    interface StringLiteralTypeAnnotation extends FlowLiteralTypeAnnotation {}[m
+[31m-[m
+[31m-    interface StringTypeAnnotation extends FlowBaseTypeAnnotation {}[m
+[31m-[m
+[31m-    interface TupleTypeAnnotation extends FlowTypeAnnotation {[m
+[31m-        types: FlowTypeAnnotation[];[m
+[31m-    }[m
+[31m-[m
+[31m-    interface TypeofTypeAnnotation extends FlowTypeAnnotation {[m
+[31m-        argument: FlowTypeAnnotation;[m
+[31m-    }[m
+[31m-[m
+[31m-    interface TypeAlias extends FlowDeclaration {[m
+[31m-        id: Identifier;[m
+[31m-        typeParameters?: TypeParameterDeclaration | null;[m
+[31m-        right: FlowTypeAnnotation;[m
+[31m-    }[m
+[31m-[m
+[31m-    interface TypeAnnotation extends Node {[m
+[31m-        typeAnnotation: FlowTypeAnnotation;[m
+[31m-    }[m
+[31m-[m
+[31m-    interface TypeCastExpression extends Expression {[m
+[31m-        expression: Expression;[m
+[31m-        typeAnnotation: TypeAnnotation;[m
+[31m-    }[m
+[31m-[m
+[31m-    interface TypeParameterDeclaration extends Node {[m
+[31m-        params: Identifier[];[m
+[31m-    }[m
+[31m-[m
+[31m-    interface TypeParameterInstantiation extends Node {[m
+[31m-        params: FlowTypeAnnotation[];[m
+[31m-    }[m
+[31m-[m
+[31m-    interface ObjectTypeAnnotation extends FlowTypeAnnotation {[m
+[31m-        properties: ObjectTypeProperty[];[m
+[31m-        indexers: ObjectTypeIndexer[];[m
+[31m-        callProperties: ObjectTypeCallProperty[];[m
+[31m-    }[m
+[31m-[m
+[31m-    interface ObjectTypeCallProperty extends Node {[m
+[31m-        value: FunctionTypeAnnotation;[m
+[31m-        static: boolean;[m
+[31m-    }[m
+[31m-[m
+[31m-    interface ObjectTypeIndexer extends Node {[m
+[31m-        id: Identifier;[m
+[31m-        key: FlowTypeAnnotation;[m
+[31m-        value: FlowTypeAnnotation;[m
+[31m-        static: boolean;[m
+[31m-    }[m
+[31m-[m
+[31m-    interface ObjectTypeProperty extends Node {[m
+[31m-        key: Expression;[m
+[31m-        value: FlowTypeAnnotation;[m
+[31m-        optional: boolean;[m
+[31m-        static: boolean;[m
+[31m-    }[m
+[31m-[m
+[31m-    interface QualifiedTypeIdentifier extends Node {[m
+[31m-        qualification: Identifier | QualifiedTypeIdentifier;[m
+[31m-        id: Identifier;[m
+[31m-    }[m
+[31m-[m
+[31m-    interface UnionTypeAnnotation extends FlowTypeAnnotation {[m
+[31m-        types: FlowTypeAnnotation[];[m
+[31m-    }[m
+[31m-[m
+[31m-    interface VoidTypeAnnotation extends FlowBaseTypeAnnotation {}[m
+[31m-}[m
+[1mdiff --git a/node_modules/@types/estree/index.d.ts b/node_modules/@types/estree/index.d.ts[m
+[1mdeleted file mode 100644[m
+[1mindex 2bc66fb6..00000000[m
+[1m--- a/node_modules/@types/estree/index.d.ts[m
+[1m+++ /dev/null[m
+[36m@@ -1,694 +0,0 @@[m
+[31m-// This definition file follows a somewhat unusual format. ESTree allows[m
+[31m-// runtime type checks based on the `type` parameter. In order to explain this[m
+[31m-// to typescript we want to use discriminated union types:[m
+[31m-// https://github.com/Microsoft/TypeScript/pull/9163[m
+[31m-//[m
+[31m-// For ESTree this is a bit tricky because the high level interfaces like[m
+[31m-// Node or Function are pulling double duty. We want to pass common fields down[m
+[31m-// to the interfaces that extend them (like Identifier or[m
+[31m-// ArrowFunctionExpression), but you can't extend a type union or enforce[m
+[31m-// common fields on them. So we've split the high level interfaces into two[m
+[31m-// types, a base type which passes down inherited fields, and a type union of[m
+[31m-// all types which extend the base type. Only the type union is exported, and[m
+[31m-// the union is how other types refer to the collection of inheriting types.[m
+[31m-//[m
+[31m-// This makes the definitions file here somewhat more difficult to maintain,[m
+[31m-// but it has the notable advantage of making ESTree much easier to use as[m
+[31m-// an end user.[m
+[31m-[m
+[31m-export interface BaseNodeWithoutComments {[m
+[31m-    // Every leaf interface that extends BaseNode must specify a type property.[m
+[31m-    // The type property should be a string literal. For example, Identifier[m
+[31m-    // has: `type: "Identifier"`[m
+[31m-    type: string;[m
+[31m-    loc?: SourceLocation | null | undefined;[m
+[31m-    range?: [number, number] | undefined;[m
+[31m-}[m
+[31m-[m
+[31m-export interface BaseNode extends BaseNodeWithoutComments {[m
+[31m-    leadingComments?: Comment[] | undefined;[m
+[31m-    trailingComments?: Comment[] | undefined;[m
+[31m-}[m
+[31m-[m
+[31m-export interface NodeMap {[m
+[31m-    AssignmentProperty: AssignmentProperty;[m
+[31m-    CatchClause: CatchClause;[m
+[31m-    Class: Class;[m
+[31m-    ClassBody: ClassBody;[m
+[31m-    Expression: Expression;[m
+[31m-    Function: Function;[m
+[31m-    Identifier: Identifier;[m
+[31m-    Literal: Literal;[m
+[31m-    MethodDefinition: MethodDefinition;[m
+[31m-    ModuleDeclaration: ModuleDeclaration;[m
+[31m-    ModuleSpecifier: ModuleSpecifier;[m
+[31m-    Pattern: Pattern;[m
+[31m-    PrivateIdentifier: PrivateIdentifier;[m
+[31m-    Program: Program;[m
+[31m-    Property: Property;[m
+[31m-    PropertyDefinition: PropertyDefinition;[m
+[31m-    SpreadElement: SpreadElement;[m
+[31m-    Statement: Statement;[m
+[31m-    Super: Super;[m
+[31m-    SwitchCase: SwitchCase;[m
+[31m-    TemplateElement: TemplateElement;[m
+[31m-    VariableDeclarator: VariableDeclarator;[m
+[31m-}[m
+[31m-[m
+[31m-export type Node = NodeMap[keyof NodeMap];[m
+[31m-[m
+[31m-export interface Comment extends BaseNodeWithoutComments {[m
+[31m-    type: "Line" | "Block";[m
+[31m-    value: string;[m
+[31m-}[m
+[31m-[m
+[31m-export interface SourceLocation {[m
+[31m-    source?: string | null | undefined;[m
+[31m-    start: Position;[m
+[31m-    end: Position;[m
+[31m-}[m
+[31m-[m
+[31m-export interface Position {[m
+[31m-    /** >= 1 */[m
+[31m-    line: number;[m
+[31m-    /** >= 0 */[m
+[31m-    column: number;[m
+[31m-}[m
+[31m-[m
+[31m-export interface Program extends BaseNode {[m
+[31m-    type: "Program";[m
+[31m-    sourceType: "script" | "module";[m
+[31m-    body: Array<Directive | Statement | ModuleDeclaration>;[m
+[31m-    comments?: Comment[] | undefined;[m
+[31m-}[m
+[31m-[m
+[31m-export interface Directive extends BaseNode {[m
+[31m-    type: "ExpressionStatement";[m
+[31m-    expression: Literal;[m
+[31m-    directive: string;[m
+[31m-}[m
+[31m-[m
+[31m-export interface BaseFunction extends BaseNode {[m
+[31m-    params: Pattern[];[m
+[31m-    generator?: boolean | undefined;[m
+[31m-    async?: boolean | undefined;[m
+[31m-    // The body is either BlockStatement or Expression because arrow functions[m
+[31m-    // can have a body that's either. FunctionDeclarations and[m
+[31m-    // FunctionExpressions have only BlockStatement bodies.[m
+[31m-    body: BlockStatement | Expression;[m
+[31m-}[m
+[31m-[m
+[31m-export type Function = FunctionDeclaration | FunctionExpression | ArrowFunctionExpression;[m
+[31m-[m
+[31m-export type Statement =[m
+[31m-    | ExpressionStatement[m
+[31m-    | BlockStatement[m
+[31m-    | StaticBlock[m
+[31m-    | EmptyStatement[m
+[31m-    | DebuggerStatement[m
+[31m-    | WithStatement[m
+[31m-    | ReturnStatement[m
+[31m-    | LabeledStatement[m
+[31m-    | BreakStatement[m
+[31m-    | ContinueStatement[m
+[31m-    | IfStatement[m
+[31m-    | SwitchStatement[m
+[31m-    | ThrowStatement[m
+[31m-    | TryStatement[m
+[31m-    | WhileStatement[m
+[31m-    | DoWhileStatement[m
+[31m-    | ForStatement[m
+[31m-    | ForInStatement[m
+[31m-    | ForOfStatement[m
+[31m-    | Declaration;[m
+[31m-[m
+[31m-export interface BaseStatement extends BaseNode {}[m
+[31m-[m
+[31m-export interface EmptyStatement extends BaseStatement {[m
+[31m-    type: "EmptyStatement";[m
+[31m-}[m
+[31m-[m
+[31m-export interface BlockStatement extends BaseStatement {[m
+[31m-    type: "BlockStatement";[m
+[31m-    body: Statement[];[m
+[31m-    innerComments?: Comment[] | undefined;[m
+[31m-}[m
+[31m-[m
+[31m-export interface StaticBlock extends Omit<BlockStatement, "type"> {[m
+[31m-    type: "StaticBlock";[m
+[31m-}[m
+[31m-[m
+[31m-export interface ExpressionStatement extends BaseStatement {[m
+[31m-    type: "ExpressionStatement";[m
+[31m-    expression: Expression;[m
+[31m-}[m
+[31m-[m
+[31m-export interface IfStatement extends BaseStatement {[m
+[31m-    type: "IfStatement";[m
+[31m-    test: Expression;[m
+[31m-    consequent: Statement;[m
+[31m-    alternate?: Statement | null | undefined;[m
+[31m-}[m
+[31m-[m
+[31m-export interface LabeledStatement extends BaseStatement {[m
+[31m-    type: "LabeledStatement";[m
+[31m-    label: Identifier;[m
+[31m-    body: Statement;[m
+[31m-}[m
+[31m-[m
+[31m-export interface BreakStatement extends BaseStatement {[m
+[31m-    type: "BreakStatement";[m
+[31m-    label?: Identifier | null | undefined;[m
+[31m-}[m
+[31m-[m
+[31m-export interface ContinueStatement extends BaseStatement {[m
+[31m-    type: "ContinueStatement";[m
+[31m-    label?: Identifier | null | undefined;[m
+[31m-}[m
+[31m-[m
+[31m-export interface WithStatement extends BaseStatement {[m
+[31m-    type: "WithStatement";[m
+[31m-    object: Expression;[m
+[31m-    body: Statement;[m
+[31m-}[m
+[31m-[m
+[31m-export interface SwitchStatement extends BaseStatement {[m
+[31m-    type: "SwitchStatement";[m
+[31m-    discriminant: Expression;[m
+[31m-    cases: SwitchCase[];[m
+[31m-}[m
+[31m-[m
+[31m-export interface ReturnStatement extends BaseStatement {[m
+[31m-    type: "ReturnStatement";[m
+[31m-    argument?: Expression | null | undefined;[m
+[31m-}[m
+[31m-[m
+[31m-export interface ThrowStatement extends BaseStatement {[m
+[31m-    type: "ThrowStatement";[m
+[31m-    argument: Expression;[m
+[31m-}[m
+[31m-[m
+[31m-export interface TryStatement extends BaseStatement {[m
+[31m-    type: "TryStatement";[m
+[31m-    block: BlockStatement;[m
+[31m-    handler?: CatchClause | null | undefined;[m
+[31m-    finalizer?: BlockStatement | null | undefined;[m
+[31m-}[m
+[31m-[m
+[31m-export interface WhileStatement extends BaseStatement {[m
+[31m-    type: "WhileStatement";[m
+[31m-    test: Expression;[m
+[31m-    body: Statement;[m
+[31m-}[m
+[31m-[m
+[31m-export interface DoWhileStatement extends BaseStatement {[m
+[31m-    type: "DoWhileStatement";[m
+[31m-    body: Statement;[m
+[31m-    test: Expression;[m
+[31m-}[m
+[31m-[m
+[31m-export interface ForStatement extends BaseStatement {[m
+[31m-    type: "ForStatement";[m
+[31m-    init?: VariableDeclaration | Expression | null | undefined;[m
+[31m-    test?: Expression | null | undefined;[m
+[31m-    update?: Expression | null | undefined;[m
+[31m-    body: Statement;[m
+[31m-}[m
+[31m-[m
+[31m-export interface BaseForXStatement extends BaseStatement {[m
+[31m-    left: VariableDeclaration | Pattern;[m
+[31m-    right: Expression;[m
+[31m-    body: Statement;[m
+[31m-}[m
+[31m-[m
+[31m-export interface ForInStatement extends BaseForXStatement {[m
+[31m-    type: "ForInStatement";[m
+[31m-}[m
+[31m-[m
+[31m-export interface DebuggerStatement extends BaseStatement {[m
+[31m-    type: "DebuggerStatement";[m
+[31m-}[m
+[31m-[m
+[31m-export type Declaration = FunctionDeclaration | VariableDeclaration | ClassDeclaration;[m
+[31m-[m
+[31m-export interface BaseDeclaration extends BaseStatement {}[m
+[31m-[m
+[31m-export interface MaybeNamedFunctionDeclaration extends BaseFunction, BaseDeclaration {[m
+[31m-    type: "FunctionDeclaration";[m
+[31m-    /** It is null when a function declaration is a part of the `export default function` statement */[m
+[31m-    id: Identifier | null;[m
+[31m-    body: BlockStatement;[m
+[31m-}[m
+[31m-[m
+[31m-export interface FunctionDeclaration extends MaybeNamedFunctionDeclaration {[m
+[31m-    id: Identifier;[m
+[31m-}[m
+[31m-[m
+[31m-export interface VariableDeclaration extends BaseDeclaration {[m
+[31m-    type: "VariableDeclaration";[m
+[31m-    declarations: VariableDeclarator[];[m
+[31m-    kind: "var" | "let" | "const" | "using" | "await using";[m
+[31m-}[m
+[31m-[m
+[31m-export interface VariableDeclarator extends BaseNode {[m
+[31m-    type: "VariableDeclarator";[m
+[31m-    id: Pattern;[m
+[31m-    init?: Expression | null | undefined;[m
+[31m-}[m
+[31m-[m
+[31m-export interface ExpressionMap {[m
+[31m-    ArrayExpression: ArrayExpression;[m
+[31m-    ArrowFunctionExpression: ArrowFunctionExpression;[m
+[31m-    AssignmentExpression: AssignmentExpression;[m
+[31m-    AwaitExpression: AwaitExpression;[m
+[31m-    BinaryExpression: BinaryExpression;[m
+[31m-    CallExpression: CallExpression;[m
+[31m-    ChainExpression: ChainExpression;[m
+[31m-    ClassExpression: ClassExpression;[m
+[31m-    ConditionalExpression: ConditionalExpression;[m
+[31m-    FunctionExpression: FunctionExpressi

@@ -1,0 +1,5 @@
+:root { font-family: system-ui, sans-serif; }
+body { margin: 0; background: #f8fafc; }
+input, button, select { padding: 8px; }
+button { cursor: pointer; }
+pre { background: #0b1020; color: #e5e7eb; padding: 12px; border-radius: 10px; overflow: auto; }
