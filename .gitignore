@@ -1,17 +1,31 @@
-# Python
-.venv/
-__pycache__/
-*.pyc
-
-# Node / Vite
+# ---- Node ----
 node_modules/
 dist/
-.vite/
-
-# OS
-.DS_Store
-
-# Logs
+dist-ssr/
+*.local
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+pnpm-debug.log*
+.vite/
+
+# ---- Python ----
+.venv/
+venv/
+ENV/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+
+# ---- OS / Editors ----
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# ---- Jac / build outputs (adjust if you have these folders) ----
+compiled/
+build/
